@@ -1,5 +1,5 @@
 -- 登録データ（登録画面・一括登録・一括編集で保存した内容）
--- 書き出し日時: 2026-12-01 15:19:27
+-- 書き出し日時: 2026-12-01 15:24:19
 -- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）
 -- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます
 -- 今の DB に入れるとき: docker compose exec -T mysql mysql -uroot -prootpassword soshage_db < sql/registered_data.sql
@@ -31,7 +31,7 @@ INSERT INTO skills (id, name, effect, power, cooldown, duration) VALUES
 ('111', 'ダイアリンのスキル', 'buff_atk', '30', '4', '3'),
 ('112', '終わりなき冬の狂宴', 'damage_single', '280', '3', '0'),
 ('113', 'も、申し訳ございません！', 'damage_single', '240', '3', '0'),
-('114', 'レミエールのスキル', 'damage_all', '160', '4', '0'),
+('114', '繚乱のフィナーレ', 'damage_all', '160', '4', '0'),
 ('115', '使命を果たす', 'damage_single', '280', '3', '0'),
 ('116', 'なごり雪', 'damage_all', '160', '4', '0'),
 ('117', 'クロースマッシュ', 'damage_single', '280', '3', '0'),
