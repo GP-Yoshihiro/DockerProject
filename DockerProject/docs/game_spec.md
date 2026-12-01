@@ -232,3 +232,24 @@ Lv20 到達 → 進化1 → Lv30 到達 → 進化2 → Lv40 到達 → 進化3 
 - ガチャのピックアップ（S級キャラ・S級音動機）もここで選ぶ。既存のキャラは「ガチャから外す」で出なくできる
 - **一括登録**（`/game/admin_bulk.php`）: 未登録のアイコンを表に並べ、行ごとに S/A・属性・タイプ・スキルを選んでまとめて登録（選んだ行に同じ値をまとめて設定もできる）。同じアイコンの二重登録は防ぐ
 - **一括編集**（`/game/admin_bulk.php?mode=cards` / `?mode=engines`）: 登録済みのキャラ・音動機を表で編集し、変更した行だけ保存（変更した行は色が変わる）。名前などだけの変更ではステータス・スキルの数値は変えず、レア度・タイプ・スキルの効果を変えたときだけ標準値に合わせ直す
+
+## 13. 登録データの保存（次のクローンでも使う）
+
+登録画面・一括登録・一括編集で保存した内容は **MySQL の DB**（`mysql` コンテナの `mysql_data` ボリューム）に入る。
+DB はリポジトリに含まれないので、新しくクローンしたときや `docker compose down -v` の後は消えてしまう。
+そのため、登録データを **`sql/registered_data.sql`** にも書き出し、Git で管理する。
+
+```
+登録画面で保存 ──→ DB（mysql_data）に保存
+              └─→ sql/registered_data.sql に自動で書き出し（web コンテナの /var/www/sql）
+                       │ git commit / push
+                       ▼
+次のクローン → docker compose up → DB が空なので sql/ の *.sql をファイル名の順に実行
+                                    initialize.sql（初期データ）→ registered_data.sql（登録データ）
+```
+
+- 書き出す内容: スキル・キャラ・音動機・ガチャのピックアップ（プレイヤーの所持カードやガチャ石などの進行状況は含まない）
+- `INSERT ... ON DUPLICATE KEY UPDATE` なので、何度実行しても同じ結果。初期データのキャラを編集した内容も上書きで反映される
+- 書き出し方: 登録・編集のたびに自動 ／ 登録画面の「登録データを書き出す」／ `docker compose exec web php /var/www/html/batch/export_registered_data.php`
+- 今の DB に読み込む（DB を作り直さずに反映する）: `docker compose exec -T mysql mysql -uroot -prootpassword soshage_db < sql/registered_data.sql`
+

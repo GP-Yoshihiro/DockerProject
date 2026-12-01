@@ -357,3 +357,105 @@ function admin_set_banner_pickups(PDO $pdo, ?int $card_id, ?int $engine_id): voi
     $pdo->prepare("UPDATE banners SET pickup_card_id = ? WHERE type = 'char'")->execute([$card_id]);
     $pdo->prepare("UPDATE banners SET pickup_engine_id = ? WHERE type = 'engine'")->execute([$engine_id]);
 }
+
+// ---------------------------------------------------------------
+// 登録データの書き出し（次にクローンしたとき・DB を作り直したときにも使えるように）
+// ---------------------------------------------------------------
+
+/**
+ * 書き出し先: リポジトリの sql/registered_data.sql
+ *   MySQL コンテナは、DB が空のとき（初回起動・docker compose down -v の後）に sql/ の *.sql を
+ *   ファイル名の順に実行する。initialize.sql → registered_data.sql の順なので、
+ *   初期データを作ったあとに、登録画面で登録・編集した内容が上書きで入る。
+ *   web コンテナからは /var/www/sql（docker-compose.yml でマウント）に見える
+ */
+const REGISTERED_DATA_FILE = 'registered_data.sql';
+
+/** 書き出すテーブルと、その順番（外部キーの参照先から先に入れる） */
+const REGISTERED_DATA_TABLES = [
+    'skills'    => 'スキル',
+    'cards'     => 'キャラ',
+    'w_engines' => '音動機',
+    'banners'   => 'ガチャのピックアップ',
+];
+
+function registered_data_path(): string
+{
+    return dirname(__DIR__) . '/sql/' . REGISTERED_DATA_FILE;
+}
+
+/**
+ * 今の登録データ（スキル・キャラ・音動機・ピックアップ）を SQL にする
+ * INSERT ... ON DUPLICATE KEY UPDATE なので、何度実行しても同じ結果になり、
+ * initialize.sql の初期データ（既存のキャラなど）を編集した内容も上書きで反映される
+ */
+function export_registered_data(PDO $pdo): string
+{
+    $lines = [
+        '-- 登録データ（登録画面・一括登録・一括編集で保存した内容）',
+        '-- 書き出し日時: ' . date('Y-m-d H:i:s'),
+        '-- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）',
+        '-- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます',
+        '-- 今の DB に入れるとき: docker compose exec -T mysql mysql -uroot -prootpassword soshage_db < sql/registered_data.sql',
+        '',
+        'SET NAMES utf8mb4;',
+        '',
+    ];
+    foreach (REGISTERED_DATA_TABLES as $table => $label) {
+        $rows = $pdo->query("SELECT * FROM {$table} ORDER BY id")->fetchAll();
+        $lines[] = "-- {$label}（{$table}）: " . count($rows) . '件';
+        if (!$rows) {
+            $lines[] = '';
+            continue;
+        }
+        $cols = array_keys($rows[0]);
+        $values = [];
+        foreach ($rows as $row) {
+            $values[] = '(' . implode(', ', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row)) . ')';
+        }
+        $updates = implode(', ', array_map(fn ($c) => "{$c} = VALUES({$c})", array_filter($cols, fn ($c) => $c !== 'id')));
+        $lines[] = "INSERT INTO {$table} (" . implode(', ', $cols) . ") VALUES";
+        $lines[] = implode(",\n", $values);
+        $lines[] = "ON DUPLICATE KEY UPDATE {$updates};";
+        $lines[] = '';
+    }
+    return implode("\n", $lines);
+}
+
+/**
+ * 登録データを sql/registered_data.sql に書き出す。戻り値は件数
+ */
+function save_registered_data(PDO $pdo): array
+{
+    $path = registered_data_path();
+    $dir = dirname($path);
+    if (!is_dir($dir) || !is_writable($dir)) {
+        throw new GameException("書き出し先のフォルダ（{$dir}）に書き込めません。docker-compose.yml の web に ./sql:/var/www/sql があるか確認し、docker compose up -d で作り直してください。");
+    }
+    $sql = export_registered_data($pdo);
+    // 書き込み途中のファイルを読まれないよう、一時ファイルに書いてから置き換える
+    $tmp = $path . '.tmp';
+    if (file_put_contents($tmp, $sql) === false || !rename($tmp, $path)) {
+        @unlink($tmp);
+        throw new GameException('登録データを書き出せませんでした。');
+    }
+    $counts = [];
+    foreach (REGISTERED_DATA_TABLES as $table => $label) {
+        $counts[$label] = (int)$pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
+    }
+    return $counts;
+}
+
+/**
+ * 登録・編集のあとに、自動で sql/registered_data.sql を書き出す
+ * 書き出せなくても登録・編集そのものは成功しているので、エラーにはせずメッセージだけ返す
+ */
+function autosave_registered_data(PDO $pdo): void
+{
+    try {
+        save_registered_data($pdo);
+        flash_set('notice', '登録データを sql/' . REGISTERED_DATA_FILE . ' に保存しました（Git でコミットすると、次のクローンでも使えます）。');
+    } catch (GameException $e) {
+        flash_set('error', '登録データのファイル保存に失敗しました: ' . $e->getMessage());
+    }
+}

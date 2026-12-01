@@ -63,7 +63,9 @@ function bulk_row_changed(array $current, array $row, array $fields): bool
 function bulk_finish(string $mode, string $verb, array $done, array $errors): void
 {
     if ($done) {
+        global $pdo;
         flash_set('notice', count($done) . "件を{$verb}しました（" . implode('・', $done) . '）。');
+        autosave_registered_data($pdo);
     }
     foreach ($errors as $message) {
         flash_set('error', $message);
