@@ -139,7 +139,7 @@ function image_options(array $files, ?string $selected): void
         ステータス・スキルの数値は、レア度とタイプから標準値で決まります。
         <strong>ファイル名がキャラ名と同じ音動機</strong>は、そのキャラの専用音動機として登録できます。
     </p>
-    <nav class="links"><a href="admin_bulk.php">一括登録</a> <a href="#unregistered">未登録の画像</a> <a href="#cards">キャラ</a> <a href="#engines">音動機</a> <a href="#banners">ガチャのピックアップ</a></nav>
+    <nav class="links"><a href="admin_bulk.php">一括登録</a> <a href="admin_bulk.php?mode=cards">キャラ一括編集</a> <a href="admin_bulk.php?mode=engines">音動機一括編集</a> <a href="#unregistered">未登録の画像</a> <a href="#cards">キャラ</a> <a href="#engines">音動機</a> <a href="#banners">ガチャのピックアップ</a></nav>
 
     <?php if ($form !== null): ?>
         <section class="panel form-panel" id="card-form">

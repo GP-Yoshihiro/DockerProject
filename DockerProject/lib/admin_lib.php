@@ -211,14 +211,31 @@ function admin_save_card(PDO $pdo, array $v, ?int $card_id): int
         if ($card_id === null) {
             $card_id = admin_save_card_in_transaction($pdo, $v);
         } else {
-            $stmt = $pdo->prepare("SELECT skill_id, rarity, role FROM cards WHERE id = ? FOR UPDATE");
+            $stmt = $pdo->prepare("
+                SELECT c.skill_id, c.rarity, c.role, s.effect AS skill_effect
+                FROM cards c JOIN skills s ON s.id = c.skill_id WHERE c.id = ? FOR UPDATE
+            ");
             $stmt->execute([$card_id]);
             $old = $stmt->fetch();
             if (!$old) {
                 throw new GameException('キャラが見つかりません。');
             }
-            $stmt = $pdo->prepare("UPDATE skills SET name = ?, effect = ?, power = ?, cooldown = ?, duration = ? WHERE id = ?");
-            $stmt->execute([$v['skill_name'], $v['skill_effect'], $skill['power'], $skill['cooldown'], $skill['duration'], $old['skill_id']]);
+            // 同じアイコンを別のキャラに使わない
+            if ($v['icon_image'] !== null) {
+                $stmt = $pdo->prepare("SELECT name FROM cards WHERE icon_image = ? AND id <> ?");
+                $stmt->execute([$v['icon_image'], $card_id]);
+                if ($name = $stmt->fetchColumn()) {
+                    throw new GameException("このアイコンは「{$name}」で使われています。");
+                }
+            }
+            // スキルの数値は、効果かレア度を変えたときだけ標準値に合わせ直す（名前だけの変更では今の数値のまま）
+            if ($old['skill_effect'] !== $v['skill_effect'] || (int)$old['rarity'] !== $v['rarity']) {
+                $stmt = $pdo->prepare("UPDATE skills SET name = ?, effect = ?, power = ?, cooldown = ?, duration = ? WHERE id = ?");
+                $stmt->execute([$v['skill_name'], $v['skill_effect'], $skill['power'], $skill['cooldown'], $skill['duration'], $old['skill_id']]);
+            } else {
+                $stmt = $pdo->prepare("UPDATE skills SET name = ? WHERE id = ?");
+                $stmt->execute([$v['skill_name'], $old['skill_id']]);
+            }
             $stmt = $pdo->prepare("
                 UPDATE cards SET name = ?, rarity = ?, attribute = ?, role = ?, icon_image = ?, stand_image = ?, pool = ?, is_active = ? WHERE id = ?
             ");
