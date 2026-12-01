@@ -68,7 +68,7 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
 
     <div class="detail">
         <div class="detail-image rarity-<?= (int)$card['rarity'] ?><?= $lb >= MAX_LIMIT_BREAK ? ' maxed' : '' ?>">
-            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="">
+            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="<?= htmlspecialchars($card['name']) ?>" class="<?= str_ends_with($card['stand_url'], CARD_NO_IMAGE) ? 'fallback' : 'stand-fit' ?>">
         </div>
         <div class="detail-body">
             <p>
@@ -245,6 +245,7 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
     </section>
 
     <p class="links"><a href="card_list.php">所持カード一覧に戻る</a> <a href="/team/team_list.php">チーム編成</a></p>
+    <script src="/js/stand_fit.js" defer></script>
     <script src="/js/engine_drawer.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>

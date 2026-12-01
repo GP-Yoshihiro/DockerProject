@@ -128,13 +128,29 @@ a.mini-card:hover, a.collection-card:hover { border-color: var(--accent); color:
 /* カード詳細 */
 .detail { display: flex; flex-wrap: wrap; gap: 20px; }
 .detail-image {
-    flex: 0 0 200px;
-    padding: 10px;
+    position: relative;
+    flex: 0 0 340px;
+    align-self: flex-start;
+    /* 縦長の枠いっぱいに立ち絵を表示する */
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
     border: 3px solid var(--border);
     border-radius: 14px;
-    background: #fff;
+    background: linear-gradient(160deg, #eef1fb, #fff);
 }
-.detail-image img { width: 100%; height: 240px; object-fit: contain; }
+.detail-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* 枠からはみ出した部分は切り落とす。上端を基準にするので、縦長の画像は足元側、横長の画像は左右が切れ、顔は残る */
+    object-fit: cover;
+    object-position: center top;
+}
+/* 代わりの画像（画像が無いとき）は切り落とさずに表示 */
+.detail-image img.fallback { object-fit: contain; padding: 16px; }
+@media (max-width: 720px) {
+    .detail-image { flex: 1 1 100%; max-width: 360px; margin: 0 auto; }
+}
 .detail-body { flex: 1 1 320px; }
 .level-line { font-size: 1.1rem; margin: 4px 0; }
 .exp-bar { height: 8px; border-radius: 999px; background: var(--head); overflow: hidden; }
@@ -320,7 +336,8 @@ html.js .result-panel.show { display: block; animation: fade-in 0.4s; }
 .engine-slot { display: flex; gap: 12px; align-items: center; }
 .engine-slot img { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: var(--head); }
 .engine-slot p { margin: 2px 0; }
-.detail-image.engine img { height: 200px; }
+.detail-image.engine { flex-basis: 240px; aspect-ratio: 1 / 1; }
+.detail-image.engine img { object-fit: contain; padding: 16px; }
 
 /* ===== ピックアップガチャ ===== */
 .banner { overflow: hidden; }
