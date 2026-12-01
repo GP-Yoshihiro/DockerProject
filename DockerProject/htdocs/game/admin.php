@@ -8,10 +8,25 @@ $icon_files = list_image_files(IMAGE_DIR_ICON);
 $stand_files = list_image_files(IMAGE_DIR_STAND);
 $engine_files = list_image_files(IMAGE_DIR_ENGINE);
 
+// 登録データ（SQL）のダウンロード
+if (isset($_GET['download'])) {
+    header('Content-Type: application/sql; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . REGISTERED_DATA_FILE . '"');
+    echo export_registered_data($pdo);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $back = 'admin.php';
     try {
+        if ($action === 'export') {
+            $counts = save_registered_data($pdo);
+            $summary = implode('・', array_map(fn ($k, $v) => "{$k} {$v}件", array_keys($counts), $counts));
+            flash_set('notice', '登録データを sql/' . REGISTERED_DATA_FILE . " に書き出しました（{$summary}）。");
+            header('Location: admin.php#export');
+            exit;
+        }
         if ($action === 'save_card') {
             $card_id = filter_input(INPUT_POST, 'card_id', FILTER_VALIDATE_INT) ?: null;
             $v = admin_validate_card($_POST, $icon_files, $stand_files);
@@ -49,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('notice', 'ガチャのピックアップを設定しました。');
             $back .= '#banners';
         }
+        autosave_registered_data($pdo);
     } catch (GameException $e) {
         flash_set('error', $e->getMessage());
     }
@@ -139,7 +155,7 @@ function image_options(array $files, ?string $selected): void
         ステータス・スキルの数値は、レア度とタイプから標準値で決まります。
         <strong>ファイル名がキャラ名と同じ音動機</strong>は、そのキャラの専用音動機として登録できます。
     </p>
-    <nav class="links"><a href="admin_bulk.php">一括登録</a> <a href="#unregistered">未登録の画像</a> <a href="#cards">キャラ</a> <a href="#engines">音動機</a> <a href="#banners">ガチャのピックアップ</a></nav>
+    <nav class="links"><a href="#export">登録データの保存</a> <a href="admin_bulk.php">一括登録</a> <a href="admin_bulk.php?mode=cards">キャラ一括編集</a> <a href="admin_bulk.php?mode=engines">音動機一括編集</a> <a href="#unregistered">未登録の画像</a> <a href="#cards">キャラ</a> <a href="#engines">音動機</a> <a href="#banners">ガチャのピックアップ</a></nav>
 
     <?php if ($form !== null): ?>
         <section class="panel form-panel" id="card-form">
@@ -324,6 +340,24 @@ function image_options(array $files, ?string $selected): void
                 </tr>
             <?php endforeach; ?>
         </table>
+    </section>
+
+    <section class="panel" id="export">
+        <h2>登録データの保存（次のクローンでも使う）</h2>
+        <?php $export_path = registered_data_path(); ?>
+        <p>
+            登録・編集した内容は MySQL の DB に保存されます。DB はリポジトリには含まれないので、
+            <strong><code>sql/<?= REGISTERED_DATA_FILE ?></code></strong> にも書き出しておき、Git でコミットします。
+            登録・編集をするたびに自動で書き出されます（このボタンで手動でも書き出せます）。
+        </p>
+        <p class="muted">
+            最終書き出し: <?= is_file($export_path) ? htmlspecialchars(date('Y-m-d H:i:s', filemtime($export_path))) : '（まだありません）' ?>
+            ／ DB を作り直したとき（初回起動・<code>docker compose down -v</code> の後）に、<code>initialize.sql</code> の後で自動で読み込まれます。
+        </p>
+        <div class="engine-actions">
+            <form method="post"><input type="hidden" name="action" value="export"><button type="submit">登録データを書き出す</button></form>
+            <a href="admin.php?download=1">SQL ファイルをダウンロード</a>
+        </div>
     </section>
 
     <section class="panel" id="banners">

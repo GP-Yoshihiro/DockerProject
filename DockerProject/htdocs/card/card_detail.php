@@ -25,10 +25,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('notice', $msg);
         } elseif ($action === 'equip') {
             $engine_id = filter_input(INPUT_POST, 'user_engine_id', FILTER_VALIDATE_INT) ?: 0;
-            if ($engine_id) {
-                equip_engine($pdo, $user_id, $engine_id, $id);
-                flash_set('notice', '音動機を装備しました。');
-            } elseif ($card['engine_user_id']) {
+            if (!$engine_id) {
+                throw new GameException('装備する音動機を選んでください。');
+            }
+            equip_engine($pdo, $user_id, $engine_id, $id);
+            $equipped = fetch_user_engine($pdo, $user_id, $engine_id);
+            flash_set('notice', "{$equipped['name']} を装備しました。");
+        } elseif ($action === 'unequip') {
+            if ($card['engine_user_id']) {
                 equip_engine($pdo, $user_id, (int)$card['engine_user_id'], null);
                 flash_set('notice', '音動機を外しました。');
             }
@@ -64,7 +68,7 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
 
     <div class="detail">
         <div class="detail-image rarity-<?= (int)$card['rarity'] ?><?= $lb >= MAX_LIMIT_BREAK ? ' maxed' : '' ?>">
-            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="">
+            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="<?= htmlspecialchars($card['name']) ?>" class="<?= str_ends_with($card['stand_url'], CARD_NO_IMAGE) ? 'fallback' : 'stand-fit' ?>">
         </div>
         <div class="detail-body">
             <p>
@@ -120,21 +124,70 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
         <?php else: ?>
             <p class="muted">装備していません。</p>
         <?php endif; ?>
-        <form method="post" class="inline-form">
-            <input type="hidden" name="id" value="<?= (int)$id ?>">
-            <input type="hidden" name="action" value="equip">
-            <select name="user_engine_id">
-                <option value="">（外す）</option>
-                <?php foreach ($engines as $e): ?>
-                    <option value="<?= (int)$e['user_engine_id'] ?>" <?= (int)$card['engine_user_id'] === (int)$e['user_engine_id'] ? 'selected' : '' ?>>
-                        <?= rarity_label((int)$e['rarity']) ?> <?= htmlspecialchars($e['name']) ?> Lv<?= (int)$e['level'] ?>（<?= htmlspecialchars($e['effect_text']) ?>）<?= (int)$e['signature_card_id'] === (int)$card['card_id'] ? ' ★専用' : '' ?><?= $e['equipped_card_name'] && (int)$e['equipped_user_card_id'] !== (int)$id ? " ※{$e['equipped_card_name']}が装備中" : '' ?>
-                    </option>
-                <?php endforeach; ?>
-            </select>
-            <button type="submit">装備する</button>
-        </form>
-        <p class="muted"><a href="engine_list.php">音動機一覧</a>（レベルアップ・進化は音動機の画面で）</p>
+        <div class="engine-actions">
+            <!-- JavaScript が無くても #engine-drawer へのリンクで開く（:target） -->
+            <a href="#engine-drawer" class="btn-link" id="open-engine-drawer" aria-controls="engine-drawer"><?= $equipped ? '音動機を変更' : '音動機を装備' ?></a>
+            <?php if ($equipped): ?>
+                <form method="post">
+                    <input type="hidden" name="id" value="<?= (int)$id ?>">
+                    <input type="hidden" name="action" value="unequip">
+                    <button type="submit" class="btn-sub">外す</button>
+                </form>
+            <?php endif; ?>
+            <a href="engine_list.php" class="muted">音動機一覧（レベルアップ・進化）</a>
+        </div>
     </section>
+
+    <!-- 音動機の選択（サイドからスライドして開くウィンドウ） -->
+    <div class="drawer-backdrop" id="engine-drawer-backdrop" hidden></div>
+    <aside class="drawer" id="engine-drawer" aria-label="音動機を選ぶ" tabindex="-1">
+        <header class="drawer-header">
+            <h2>音動機を選ぶ</h2>
+            <a href="#" class="drawer-close" data-drawer-close aria-label="閉じる">×</a>
+        </header>
+        <?php if (!$engines): ?>
+            <p class="drawer-empty">音動機を持っていません。ガチャで手に入ります（<a href="/gacha/gacha_form.php">ガチャ</a>）。</p>
+        <?php else: ?>
+            <form method="post" class="drawer-form" id="engine-drawer-form">
+                <input type="hidden" name="id" value="<?= (int)$id ?>">
+                <input type="hidden" name="action" value="equip">
+                <div class="engine-options" role="radiogroup" aria-label="音動機">
+                    <?php foreach ($engines as $e): ?>
+                        <?php
+                        $is_current = (int)$card['engine_user_id'] === (int)$e['user_engine_id'];
+                        $is_signature = (int)$e['signature_card_id'] === (int)$card['card_id'];
+                        $other = $e['equipped_card_name'] && !$is_current ? $e['equipped_card_name'] : null;
+                        $inactive = $e['effect_type'] === 'attr_dmg' && $e['effect_attribute'] !== $card['attribute'];
+                        ?>
+                        <label class="engine-option rarity-<?= (int)$e['rarity'] ?><?= $is_current ? ' current' : '' ?>"
+                               data-name="<?= htmlspecialchars($e['name']) ?>"
+                               data-effect="<?= htmlspecialchars($e['effect_text']) ?>"
+                               data-other="<?= htmlspecialchars($other ?? '') ?>">
+                            <input type="radio" name="user_engine_id" value="<?= (int)$e['user_engine_id'] ?>" required <?= $is_current ? 'disabled' : '' ?>>
+                            <img src="<?= htmlspecialchars($e['image_url']) ?>" alt="">
+                            <span class="engine-option-body">
+                                <span class="engine-option-name">
+                                    <span class="rarity-badge rarity-<?= (int)$e['rarity'] ?>"><?= rarity_label((int)$e['rarity']) ?></span>
+                                    <?= htmlspecialchars($e['name']) ?>
+                                </span>
+                                <span class="engine-option-sub">Lv<?= (int)$e['level'] ?> ／ <?= (int)$e['limit_break'] ?>凸 ／ 攻撃 +<?= $e['values']['atk'] ?></span>
+                                <span class="engine-option-sub<?= $inactive ? ' inactive' : '' ?>"><?= htmlspecialchars($e['effect_text']) ?><?= $inactive ? '（属性が違うので無効）' : '' ?></span>
+                                <span class="engine-option-tags">
+                                    <?php if ($is_signature): ?><span class="tag tag-sig">★専用</span><?php endif; ?>
+                                    <?php if ($is_current): ?><span class="tag tag-current">装備中</span><?php endif; ?>
+                                    <?php if ($other): ?><span class="tag"><?= htmlspecialchars($other) ?>が装備中</span><?php endif; ?>
+                                </span>
+                            </span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <footer class="drawer-footer">
+                    <p class="drawer-selected" id="engine-drawer-selected" aria-live="polite">音動機を選んでください</p>
+                    <button type="submit" id="engine-drawer-equip">装備する</button>
+                </footer>
+            </form>
+        <?php endif; ?>
+    </aside>
 
     <section class="panel">
         <h2>レベルアップ（経験値アイテム）</h2>
@@ -192,6 +245,8 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
     </section>
 
     <p class="links"><a href="card_list.php">所持カード一覧に戻る</a> <a href="/team/team_list.php">チーム編成</a></p>
+    <script src="/js/stand_fit.js" defer></script>
+    <script src="/js/engine_drawer.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>
 </html>

@@ -11,6 +11,8 @@ services:
       - ./lib:/var/www/lib
       # 資料05: ガチャ結果の出力先（JSON / CSV）。公開フォルダの外に置く
       - ./output:/var/www/output
+      # 登録画面で登録・編集した内容を sql/registered_data.sql に書き出す（次のクローン・DB の作り直しでも使えるように）
+      - ./sql:/var/www/sql
     depends_on:
       - mysql
   # 資料05 応用: 管理用コンテナ。cron で output のファイルを storage へ移動する
