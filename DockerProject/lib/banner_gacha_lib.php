@@ -168,7 +168,8 @@ function banner_card_item(array $c): array
     $stand = card_stand_url($c);
     return [
         'kind' => 'card', 'id' => (int)$c['id'], 'tier' => (int)$c['rarity'], 'name' => $c['name'],
-        'image_url' => $stand, 'icon_url' => card_icon_url($c),
+        // ガチャ結果のカードはアイコンで表示（立ち絵は S級のカットイン演出で使う）
+        'image_url' => card_icon_url($c), 'icon_url' => card_icon_url($c),
         // S級キャラは、カードがめくれる前に立ち絵でカットイン演出
         'cutin_url' => (int)$c['rarity'] === CARD_RARITY_S && !str_ends_with($stand, CARD_NO_IMAGE) ? $stand : null,
     ];

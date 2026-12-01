@@ -146,7 +146,7 @@ function render_card_results(array $results): void
             <figure class="card rarity-<?= $rarity ?>" data-rarity="<?= $rarity ?>" data-card-id="<?= htmlspecialchars($item['card_id'] ?? '') ?>" style="--i: <?= $i ?>">
                 <div class="card-flip">
                     <div class="card-face card-front">
-                        <img src="<?= htmlspecialchars($item['image_url'] ?? card_image_url($item['image'])) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
+                        <img src="<?= htmlspecialchars($item['image_url'] ?? card_icon_url($item)) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
                     </div>
                     <div class="card-face card-back" aria-hidden="true"></div>
                 </div>
