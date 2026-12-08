@@ -591,7 +591,7 @@ CREATE TABLE shop_items (
 INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id, image) VALUES
 (1, '電離体・ドッペルゲンガー', 300, 70, 20, 80, 'physical', NULL, NULL, 'slime.png'),
 (2, 'ホーネット', 450, 115, 35, 120, 'fire', 'ice', NULL, 'ice_bat.png'),
-(3, 'ミアズマの歩者・アカヴォル', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
+(3, 'ハティアルファ・蓄エネ型', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
 (4, 'ブラストスパイダー', 650, 160, 85, 115, 'electric', 'physical', NULL, 'scrap_drone.png'),
 (5, 'アーマーハティ', 2800, 200, 140, 60, 'electric', 'physical', 101, 'iron_golem.png'),
 (6, 'アルラウネ', 800, 195, 80, 125, 'ice', 'electric', NULL, 'volt_spirit.png'),

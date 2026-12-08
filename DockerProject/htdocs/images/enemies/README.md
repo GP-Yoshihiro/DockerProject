@@ -8,7 +8,7 @@
 |---|---|---|
 | slime.png | 電離体・ドッペルゲンガー | 1 始まりの草原 |
 | ice_bat.png | ホーネット | 2 凍てつく洞窟 |
-| frost_wolf.png | ミアズマの歩者・アカヴォル | 2 凍てつく洞窟 |
+| frost_wolf.png | ハティアルファ・蓄エネ型 | 2 凍てつく洞窟 |
 | scrap_drone.png | ブラストスパイダー | 3 廃工場 |
 | iron_golem.png | アーマーハティ | 3 廃工場 |
 | volt_spirit.png | アルラウネ | 4 雷鳴の塔 |
@@ -35,9 +35,9 @@
 | enemy05.png | アルラウネ | volt_spirit.png |
 | enemy06.png | アーマーハティ | iron_golem.png |
 | enemy07.png | ハティ | |
-| enemy08.png | ミアズマの歩者・アカヴォル | frost_wolf.png |
-| enemy09.png | ハスクロン？（enemy10 とどちらかは未確認） | |
-| enemy10.png | ハスクロン？（enemy09 とどちらかは未確認） | |
+| enemy08.png | ハティアルファ・蓄エネ型 | frost_wolf.png |
+| enemy09.png | ミアズマの歩者・アカヴォル | |
+| enemy10.png | ハスクロン | |
 | enemy11.png | 電離体・ドッペルゲンガー | slime.png |
 | enemy12.png | ヒッチスパイカー | |
 | enemy13.png | 電離体・ナセリア | |
