@@ -1,5 +1,5 @@
 -- 登録データ（登録画面・一括登録・一括編集・敵とステージの登録画面で保存した内容）
--- 書き出し日時: 2026-12-08 15:56:55
+-- 書き出し日時: 2026-12-08 16:09:36
 -- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）
 -- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます
 -- ファイルが DB の内容と違うとき（git pull した後など）は、web コンテナの起動時にも自動で読み込みます
@@ -7,11 +7,23 @@
 
 SET NAMES utf8mb4;
 
--- 敵・ステージのウェーブは入れ直す（画面で削除・変更した内容を反映するため）
+-- 削除したキャラ・敵を消す（このファイルに無いキャラ・敵。所持カード・ガチャのラインナップからも消える）
 DELETE FROM stage_waves;
+DELETE FROM user_box_items WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+DELETE FROM gacha_items WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+DELETE FROM gacha_histories WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+DELETE FROM user_cards WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+UPDATE w_engines SET signature_card_id = NULL WHERE signature_card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+UPDATE banners SET pickup_card_id = NULL WHERE pickup_card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+DELETE FROM cards WHERE id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
+DELETE FROM enemies WHERE id NOT IN (1, 2, 3, 4, 5, 6, 7, 8, 9);
 
--- スキル（skills）: 39件
+-- スキル（skills）: 29件
 INSERT INTO skills (id, name, effect, power, cooldown, duration) VALUES
+('101', '地響き', 'damage_all', '90', '3', '0'),
+('102', '雷撃', 'damage_single', '180', '3', '0'),
+('103', '虚無の息吹', 'damage_all', '140', '3', '0'),
+('104', '凍える吐息', 'damage_all', '80', '4', '0'),
 ('105', '降る星のフィナーレ', 'damage_all', '160', '4', '0'),
 ('106', 'オーバードライブエンジン', 'damage_single', '240', '3', '0'),
 ('107', '元気満タン100パーセント！', 'damage_single', '280', '3', '0'),
@@ -39,7 +51,7 @@ INSERT INTO skills (id, name, effect, power, cooldown, duration) VALUES
 ('129', 'ウサちゃん乱れ斬り', 'buff_atk', '30', '4', '3')
 ON DUPLICATE KEY UPDATE name = VALUES(name), effect = VALUES(effect), power = VALUES(power), cooldown = VALUES(cooldown), duration = VALUES(duration);
 
--- キャラ（cards）: 35件
+-- キャラ（cards）: 25件
 INSERT INTO cards (id, name, hp, atk, def, spd, rarity, attribute, role, skill_id, image, cutin_image, icon_image, stand_image, pool, is_active) VALUES
 ('11', 'アリス', '756', '204', '68', '110', '5', 'physical', 'attacker', '105', NULL, NULL, 'zzz/icon/Alice.png', 'zzz/standing pose/Alice.png', 'limited', '1'),
 ('12', 'アンビー', '576', '150', '52', '110', '3', 'electric', 'attacker', '106', NULL, NULL, 'zzz/icon/Ambie.png', 'zzz/standing pose/Anbie.png', 'standard', '1'),
@@ -70,9 +82,9 @@ ON DUPLICATE KEY UPDATE name = VALUES(name), hp = VALUES(hp), atk = VALUES(atk),
 
 -- 音動機（w_engines）: 51件
 INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, effect_type, effect_attribute, effect_value, signature_card_id, signature_value, pool, is_active) VALUES
-('1', '聖光のタクト', '4', NULL, '48', 'atk', '12', 'atk_pct', NULL, '12', '1', '30', 'limited', '0'),
-('2', '紅蓮のギア', '4', NULL, '48', 'atk', '12', 'skill_dmg', NULL, '15', '2', '30', 'standard', '0'),
-('3', '氷雨のオルゴール', '4', NULL, '45', 'hp', '12', 'heal', NULL, '15', '6', '30', 'standard', '0'),
+('1', '聖光のタクト', '4', NULL, '48', 'atk', '12', 'atk_pct', NULL, '12', NULL, '30', 'limited', '0'),
+('2', '紅蓮のギア', '4', NULL, '48', 'atk', '12', 'skill_dmg', NULL, '15', NULL, '30', 'standard', '0'),
+('3', '氷雨のオルゴール', '4', NULL, '45', 'hp', '12', 'heal', NULL, '15', NULL, '30', 'standard', '0'),
 ('11', 'エーテル増幅器', '2', 'zzz/sound engine/A01.png', '40', 'atk', '10', 'attr_dmg', 'ether', '15', NULL, '0', 'standard', '1'),
 ('12', '炎熱増幅器', '2', 'zzz/sound engine/A02.png', '40', 'atk', '10', 'attr_dmg', 'fire', '15', NULL, '0', 'standard', '1'),
 ('13', '氷結増幅器', '2', 'zzz/sound engine/A03.png', '40', 'atk', '10', 'attr_dmg', 'ice', '15', NULL, '0', 'standard', '1'),
@@ -131,7 +143,6 @@ INSERT INTO banners (id, name, type, pickup_card_id, pickup_engine_id) VALUES
 ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type), pickup_card_id = VALUES(pickup_card_id), pickup_engine_id = VALUES(pickup_engine_id);
 
 -- 敵（enemies）: 9件
-DELETE FROM enemies WHERE id NOT IN (1, 2, 3, 4, 5, 6, 7, 8, 9);
 INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id, image) VALUES
 ('1', '電離体・ドッペルゲンガー', '300', '70', '20', '80', 'physical', NULL, NULL, 'slime.png'),
 ('2', 'ホーネット', '450', '115', '35', '120', 'fire', 'ice', NULL, 'ice_bat.png'),
@@ -178,3 +189,6 @@ INSERT INTO stage_waves (stage_id, wave, position, enemy_id) VALUES
 ('5', '2', '2', '8'),
 ('5', '2', '3', '8'),
 ('5', '3', '1', '9');
+
+-- 使わなくなったスキル（このファイルに無いスキル）を消す
+DELETE FROM skills WHERE id NOT IN (101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129);

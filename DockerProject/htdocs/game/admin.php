@@ -61,6 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'toggle_card') {
             $pdo->prepare("UPDATE cards SET is_active = NOT is_active WHERE id = ?")->execute([(int)($_POST['card_id'] ?? 0)]);
             $back .= '#cards';
+        } elseif ($action === 'delete_card') {
+            $name = admin_delete_card($pdo, (int)($_POST['card_id'] ?? 0));
+            flash_set('notice', "{$name} を削除しました。");
+            $back .= '#cards';
         } elseif ($action === 'toggle_engine') {
             $pdo->prepare("UPDATE w_engines SET is_active = NOT is_active WHERE id = ?")->execute([(int)($_POST['engine_id'] ?? 0)]);
             $back .= '#engines';
@@ -90,6 +94,7 @@ $engines = $pdo->query("
     ORDER BY we.is_active DESC, we.rarity DESC, we.id
 ")->fetchAll();
 $banners = fetch_banners($pdo);
+$pickup_card_ids = array_map('intval', $pdo->query("SELECT pickup_card_id FROM banners WHERE pickup_card_id IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN));
 
 $used_icons = array_filter(array_column($cards, 'icon_image'));
 $used_engine_images = array_filter(array_column($engines, 'image'));
@@ -321,6 +326,9 @@ function image_options(array $files, ?string $selected): void
                         <a href="admin.php?card=<?= (int)$c['id'] ?>#card-form">編集</a>
                         <form method="post"><input type="hidden" name="action" value="toggle_card"><input type="hidden" name="card_id" value="<?= (int)$c['id'] ?>">
                             <button type="submit" class="btn-small"><?= $c['is_active'] ? 'ガチャから外す' : 'ガチャに出す' ?></button></form>
+                        <form method="post" onsubmit="return confirm(<?= htmlspecialchars(json_encode("「{$c['name']}」を削除しますか？\nプレイヤーの所持カード・チーム・ガチャの履歴からも消えます。", JSON_UNESCAPED_UNICODE)) ?>);">
+                            <input type="hidden" name="action" value="delete_card"><input type="hidden" name="card_id" value="<?= (int)$c['id'] ?>">
+                            <button type="submit" class="btn-small btn-danger" <?= in_array((int)$c['id'], $pickup_card_ids, true) ? 'disabled title="ガチャのピックアップに設定しているキャラは削除できません"' : '' ?>>削除</button></form>
                     </td>
                 </tr>
             <?php endforeach; ?>
