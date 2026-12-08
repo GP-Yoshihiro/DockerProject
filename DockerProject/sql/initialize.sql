@@ -5,6 +5,8 @@ USE soshage_db;
 -- 接続文字コードを明示
 SET NAMES utf8mb4;
 
+-- 登録データ（sql/registered_data.sql）を最後に書き出した・読み込んだ記録（PHP の lib/admin_lib.php が作る）
+DROP TABLE IF EXISTS registered_data_state;
 DROP TABLE IF EXISTS banner_histories;
 DROP TABLE IF EXISTS user_gacha_pity;
 DROP TABLE IF EXISTS banners;
@@ -603,11 +605,11 @@ INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id
 -- 推奨レベル・目標ターンは、バトルをシミュレーションして調整した値
 --   （初期チーム カズサ・ミカ・シオン で: ステージ3 は Lv12〜15、ステージ4 は Lv30 前後、ボスは編成次第で Lv40〜45）
 INSERT INTO stages (id, name, description, recommended_level, target_turns, exp, is_boss) VALUES
-(1, '始まりの草原', 'スライムが住む穏やかな草原。まずはここで腕試し。', 1, 5, 150, FALSE),
-(2, '凍てつく洞窟', '氷の魔物が潜む洞窟。炎の攻撃がよく効く。', 5, 8, 250, FALSE),
-(3, '廃工場', '暴走した機械が動き回る工場跡。物理攻撃は効きにくい。', 15, 12, 400, FALSE),
-(4, '雷鳴の塔', '雷の力に満ちた塔。電気の攻撃はほとんど効かない。', 30, 15, 600, FALSE),
-(5, '【BOSS】虚無の竜', '全てを飲み込む竜が待ち受ける。エーテルの力は通じない。', 45, 18, 1000, TRUE);
+(1, 'ホロウ外縁部', '電離体・ドッペルゲンガーが漂うホロウの入口。まずはここで腕試し。物理攻撃がよく効く。', 1, 5, 150, FALSE),
+(2, '廃線トンネル', 'ホーネットの群れと、ハティアルファ・蓄エネ型が潜む廃線。炎の攻撃がよく効き、氷は効きにくい。', 5, 8, 250, FALSE),
+(3, '旧工業区画', 'ブラストスパイダーとアーマーハティがうろつく工場跡。電気の攻撃がよく効き、物理攻撃は効きにくい。', 15, 12, 400, FALSE),
+(4, '侵蝕の庭園', 'アルラウネが咲き乱れ、タナトスが待ち受ける庭園。氷とエーテルがよく効き、電気の攻撃はほとんど効かない。', 30, 15, 600, FALSE),
+(5, '【BOSS】マリオネット・ツインズ', 'デュラハンの群れの奥で、マリオネット・ツインズが待ち受ける。炎がよく効き、エーテルの力は通じない。', 45, 18, 1000, TRUE);
 
 INSERT INTO stage_waves (stage_id, wave, position, enemy_id) VALUES
 (1, 1, 1, 1), (1, 1, 2, 1), (1, 1, 3, 1),

@@ -47,7 +47,7 @@ DockerProject/
 ├── mng/                  # mng コンテナ
 └── sql/                  # DB の初期化（mysql の /docker-entrypoint-initdb.d）
     ├── initialize.sql        # テーブルと初期データ
-    └── registered_data.sql   # 登録画面で登録したキャラ・音動機など
+    └── registered_data.sql   # 登録画面で登録したキャラ・音動機・敵・ステージなど
 ```
 
 次のディレクトリは起動時に作られます（Git には含めません）。
@@ -72,7 +72,8 @@ docker compose up -d --build
 | --- | --- |
 | http://localhost:8080/ | トップページ |
 | http://localhost:8080/game/ | ゲームのホーム |
-| http://localhost:8080/game/admin.php | 登録画面 |
+| http://localhost:8080/game/admin.php | 登録画面（キャラ・音動機・ピックアップ） |
+| http://localhost:8080/game/admin_enemies.php | 登録画面（敵・ステージ） |
 
 ### 停止
 
@@ -94,15 +95,34 @@ docker compose exec mysql mysql -uroot -p soshage_db
 
 パスワードは `docker-compose.yml` の `MYSQL_ROOT_PASSWORD` です。ホストから接続するときはポート `3307` を使います。
 
-### 登録データを書き出す
+### 登録データ（キャラ・音動機・敵・ステージ）
 
-登録画面で保存すると `sql/registered_data.sql` に自動で書き出されます。手動で書き出すときは次のコマンドを使います。
+登録画面で保存すると `sql/registered_data.sql` に自動で書き出されます。このファイルを commit・push しておくと、クローンや `git pull` をした環境でも、続きから編集できます（詳しくは仕様書の 13章）。
+
+- DB が空のとき（初回起動・`docker compose down -v` の後）: MySQL が `initialize.sql` → `registered_data.sql` の順に実行します
+- DB が前からあるとき: web コンテナの起動時に、ファイルが変わっていれば自動で読み込みます
+
+`Dockerfile` を変えたので、この仕組みを入れたあとの最初の1回は `--build` を付けて起動してください。
+
+```bash
+docker compose up -d --build
+```
+
+手動で書き出す・読み込むときは次のコマンドを使います。
 
 ```bash
 docker compose exec web php /var/www/html/batch/export_registered_data.php
 ```
 
-書き出したファイルを commit すると、次にクローンした環境でも同じキャラ・音動機が使えます（詳しくは仕様書の 13章）。
+```bash
+docker compose exec web php /var/www/html/batch/import_registered_data.php
+```
+
+起動時の読み込みの結果は次のコマンドで見られます。
+
+```bash
+docker compose logs web
+```
 
 ### ログを見る
 

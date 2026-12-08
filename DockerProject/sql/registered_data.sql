@@ -1,10 +1,14 @@
--- 登録データ（登録画面・一括登録・一括編集で保存した内容）
--- 書き出し日時: 2026-12-01 15:24:19
+-- 登録データ（登録画面・一括登録・一括編集・敵とステージの登録画面で保存した内容）
+-- 書き出し日時: 2026-12-08 15:56:55
 -- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）
 -- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます
--- 今の DB に入れるとき: docker compose exec -T mysql mysql -uroot -prootpassword soshage_db < sql/registered_data.sql
+-- ファイルが DB の内容と違うとき（git pull した後など）は、web コンテナの起動時にも自動で読み込みます
+-- 今の DB に入れるとき: docker compose exec web php /var/www/html/batch/import_registered_data.php
 
 SET NAMES utf8mb4;
+
+-- 敵・ステージのウェーブは入れ直す（画面で削除・変更した内容を反映するため）
+DELETE FROM stage_waves;
 
 -- スキル（skills）: 39件
 INSERT INTO skills (id, name, effect, power, cooldown, duration) VALUES
@@ -149,3 +153,52 @@ INSERT INTO banners (id, name, type, pickup_card_id, pickup_engine_id) VALUES
 ('2', 'モチーフ音動機 ピックアップ', 'engine', NULL, '46'),
 ('3', '恒常ガチャ', 'standard', NULL, NULL)
 ON DUPLICATE KEY UPDATE name = VALUES(name), type = VALUES(type), pickup_card_id = VALUES(pickup_card_id), pickup_engine_id = VALUES(pickup_engine_id);
+
+-- 敵（enemies）: 9件
+DELETE FROM enemies WHERE id NOT IN (1, 2, 3, 4, 5, 6, 7, 8, 9);
+INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id, image) VALUES
+('1', '電離体・ドッペルゲンガー', '300', '70', '20', '80', 'physical', NULL, NULL, 'slime.png'),
+('2', 'ホーネット', '450', '115', '35', '120', 'fire', 'ice', NULL, 'ice_bat.png'),
+('3', 'ハティアルファ・蓄エネ型', '1100', '150', '55', '100', 'fire', 'ice', '104', 'frost_wolf.png'),
+('4', 'ブラストスパイダー', '650', '160', '85', '115', 'electric', 'physical', NULL, 'scrap_drone.png'),
+('5', 'アーマーハティ', '2800', '200', '140', '60', 'electric', 'physical', '101', 'iron_golem.png'),
+('6', 'アルラウネ', '800', '195', '80', '125', 'ice', 'electric', NULL, 'volt_spirit.png'),
+('7', 'タナトス', '1800', '235', '130', '95', 'ether', 'electric', '102', 'thunder_knight.png'),
+('8', 'デュラハン', '1500', '270', '125', '110', 'fire', 'ether', NULL, 'shadow.png'),
+('9', 'マリオネット・ツインズ', '8000', '340', '170', '90', 'fire', 'ether', '103', 'void_dragon.png')
+ON DUPLICATE KEY UPDATE name = VALUES(name), hp = VALUES(hp), atk = VALUES(atk), def = VALUES(def), spd = VALUES(spd), weakness = VALUES(weakness), resistance = VALUES(resistance), skill_id = VALUES(skill_id), image = VALUES(image);
+
+-- ステージ（stages）: 5件
+INSERT INTO stages (id, name, description, recommended_level, target_turns, exp, is_boss) VALUES
+('1', 'ホロウ外縁部', '電離体・ドッペルゲンガーが漂うホロウの入口。まずはここで腕試し。物理攻撃がよく効く。', '1', '5', '150', '0'),
+('2', '廃線トンネル', 'ホーネットの群れと、ハティアルファ・蓄エネ型が潜む廃線。炎の攻撃がよく効き、氷は効きにくい。', '5', '8', '250', '0'),
+('3', '旧工業区画', 'ブラストスパイダーとアーマーハティがうろつく工場跡。電気の攻撃がよく効き、物理攻撃は効きにくい。', '15', '12', '400', '0'),
+('4', '侵蝕の庭園', 'アルラウネが咲き乱れ、タナトスが待ち受ける庭園。氷とエーテルがよく効き、電気の攻撃はほとんど効かない。', '30', '15', '600', '0'),
+('5', '【BOSS】マリオネット・ツインズ', 'デュラハンの群れの奥で、マリオネット・ツインズが待ち受ける。炎がよく効き、エーテルの力は通じない。', '45', '18', '1000', '1')
+ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), recommended_level = VALUES(recommended_level), target_turns = VALUES(target_turns), exp = VALUES(exp), is_boss = VALUES(is_boss);
+
+-- ステージの敵（stage_waves）: 23件
+INSERT INTO stage_waves (stage_id, wave, position, enemy_id) VALUES
+('1', '1', '1', '1'),
+('1', '1', '2', '1'),
+('1', '1', '3', '1'),
+('2', '1', '1', '2'),
+('2', '1', '2', '2'),
+('2', '2', '1', '2'),
+('2', '2', '2', '3'),
+('3', '1', '1', '4'),
+('3', '1', '2', '4'),
+('3', '1', '3', '4'),
+('3', '2', '1', '5'),
+('4', '1', '1', '6'),
+('4', '1', '2', '6'),
+('4', '2', '1', '6'),
+('4', '2', '2', '7'),
+('4', '3', '1', '7'),
+('4', '3', '2', '7'),
+('5', '1', '1', '8'),
+('5', '1', '2', '8'),
+('5', '2', '1', '8'),
+('5', '2', '2', '8'),
+('5', '2', '3', '8'),
+('5', '3', '1', '9');
