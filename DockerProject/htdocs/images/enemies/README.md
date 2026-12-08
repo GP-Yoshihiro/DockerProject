@@ -33,7 +33,7 @@
 | bos01.png | void_dragon.png |
 
 残りの画像（`enemy00.png` など16枚）は、今はどの敵にも使っていません。敵の画像を入れ替えるときは、使いたい画像を上の表のファイル名にしてください。
-※ `.gitignore` ではこのフォルダの PNG を GitHub に上げない設定にしていますが、これらの画像はリポジトリに含まれています。
+画像はリポジトリに含めて管理しています（`.gitignore` の対象外）。
 
 追加キャラのカード画像は `htdocs/images/cards/` に置きます:
 `aoi.png`（アオイ）/ `ren.png`（レン）/ `tsubasa.png`（ツバサ）/ `shion.png`（シオン）/ `yuzuha.png`（ユズハ）
