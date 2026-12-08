@@ -16,5 +16,12 @@
 | shadow.png | シャドウ | 5 虚無の竜 |
 | void_dragon.png | ヴォイドドラゴン | 5 虚無の竜（ボス） |
 
+ファイル名は敵マスタ（`sql/initialize.sql` の `enemies.image`）で決めています。
+
+> **注意**: 今このフォルダにある `enemy00.png`〜`enemy22.png`・`bos00.png`・`bos01.png` は、
+> 上の表のファイル名と一致しないため、ゲームでは使われません（代わりの画像が表示されます）。
+> 使うときは、上の表のファイル名に変えるか、`enemies.image` をこのファイル名に合わせてください。
+> また、`.gitignore` ではこのフォルダの PNG を GitHub に上げない設定にしていますが、これらのファイルはリポジトリに含まれています。
+
 追加キャラのカード画像は `htdocs/images/cards/` に置きます:
 `aoi.png`（アオイ）/ `ren.png`（レン）/ `tsubasa.png`（ツバサ）/ `shion.png`（シオン）/ `yuzuha.png`（ユズハ）

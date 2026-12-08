@@ -2,49 +2,62 @@
 
 3,4限　サーバープログラム
 
-Docker Compose で PHP (Apache) と MySQL の開発環境を立ち上げるためのプロジェクトです。
+Docker Compose で PHP (Apache) と MySQL の環境を作り、ガチャ・カード・チーム編成・対戦ランキングと、
+それらをもとにしたステージ攻略型の RPG を作っています。
+
+## ドキュメント
+
+| ファイル | 内容 |
+| --- | --- |
+| [`DockerProject/docs/game_spec.md`](DockerProject/docs/game_spec.md) | ゲーム仕様書 |
+| [`DockerProject/docs/report_20261124.md`](DockerProject/docs/report_20261124.md) | 作業レポート（2026-11-24） |
+| [`DockerProject/htdocs/images/enemies/README.md`](DockerProject/htdocs/images/enemies/README.md) | 敵キャラの画像のファイル名 |
 
 ## 構成
 
-| サービス | ベースイメージ | 役割 | 公開ポート |
-| --- | --- | --- | --- |
-| `php` | `php:8.2-apache` | Web サーバー (Apache + PHP) | `80` |
-| `mysql` | `mysql:8.0.36-debian` | データベース | なし (コンテナ間のみ) |
-| `working` | `ubuntu` | 作業用コンテナ (vim 入り) | なし |
+`DockerProject/docker-compose.yml` で次の3つのコンテナを起動します。
 
-`php` と `mysql` はロケール `ja_JP.UTF-8`、タイムゾーン `Asia/Tokyo` に設定しています。
+| サービス | イメージ | 役割 | ホスト側のポート |
+| --- | --- | --- | --- |
+| `web` | `php:8.1-apache`（`DockerProject/Dockerfile`） | Web サーバー。cron で対戦ランキングを1分ごとに集計 | `8080` |
+| `mng` | `ubuntu:24.04`（`DockerProject/mng/Dockerfile`） | 管理用。cron でガチャ結果ファイルを1分ごとに `storage/` へ移動 | なし |
+| `mysql` | `mysql:8.0` | データベース `soshage_db` | `3307` |
+
+`DockerProject/php/`・`DockerProject/mysql/`・`DockerProject/working/` は初期設定のときのもので、今の `docker-compose.yml` では使っていません。
 
 ## ディレクトリ構成
 
 ```
 DockerProject/
-├── docker-compose.yml   # サービス定義
-├── htdocs/              # 公開する PHP ファイル (php コンテナの /var/www/html)
-│   └── info.php         # phpinfo() の確認用ページ
-├── mysql/
-│   ├── Dockerfile
-│   └── initialize.sql   # 初期化用 SQL (コンテナ内の /root/ にコピーされる)
-├── php/
-│   ├── Dockerfile
-│   ├── php.ini          # エラー表示・ログ出力の設定
-│   └── php_apache2.conf # Apache のバーチャルホスト設定
-└── working/
-    └── Dockerfile
+├── docker-compose.yml
+├── Dockerfile            # web コンテナ
+├── cron/battle-cron      # web コンテナの cron（ランキング集計）
+├── docs/                 # 仕様書・作業レポート
+├── htdocs/               # 公開フォルダ（web の /var/www/html）
+│   ├── game/             # ゲーム（ステージ・対戦・ショップ・登録画面など）
+│   ├── gacha/            # ガチャ（ピックアップガチャ・資料03〜05 のガチャ）
+│   ├── box_gacha/        # ボックスガチャ
+│   ├── card/             # 所持カード・音動機
+│   ├── team/             # チーム編成
+│   ├── battle/           # 対戦ランキング（資料06）
+│   ├── batch/            # cron やコマンドで実行するバッチ
+│   ├── css/ js/ images/
+│   └── index.html        # トップページ（各画面へのリンク）
+├── lib/                  # 共通処理（web の /var/www/lib。ブラウザからは見えない）
+├── mng/                  # mng コンテナ
+└── sql/                  # DB の初期化（mysql の /docker-entrypoint-initdb.d）
+    ├── initialize.sql        # テーブルと初期データ
+    └── registered_data.sql   # 登録画面で登録したキャラ・音動機など
 ```
 
-次のディレクトリは初回起動時に自動で作られ、コンテナと共有されます。
+次のディレクトリは起動時に作られます（Git には含めません）。
 
-| ホスト側 | コンテナ側 | 用途 |
-| --- | --- | --- |
-| `DockerProject/storage/` | `working:/storage` | 作業用ファイルの置き場 |
-| `DockerProject/sql/` | `mysql:/root/sql` | SQL ファイルの置き場 |
+| ホスト側 | 用途 |
+| --- | --- |
+| `DockerProject/output/` | ガチャ結果の JSON / CSV の出力先（web と mng で共有） |
+| `DockerProject/storage/` | mng が移動したガチャ結果の保存先 |
 
-MySQL のデータは名前付きボリューム `db_data` に保存されるため、コンテナを作り直しても残ります。
-
-## 必要なもの
-
-- Docker
-- Docker Compose (v2 の `docker compose` コマンド)
+DB のデータは名前付きボリューム `mysql_data` に保存されます。
 
 ## 使い方
 
@@ -55,7 +68,11 @@ cd DockerProject
 docker compose up -d --build
 ```
 
-起動後、ブラウザで http://localhost/info.php を開くと PHP の情報ページが表示されます。
+| URL | 内容 |
+| --- | --- |
+| http://localhost:8080/ | トップページ |
+| http://localhost:8080/game/ | ゲームのホーム |
+| http://localhost:8080/game/admin.php | 登録画面 |
 
 ### 停止
 
@@ -63,58 +80,41 @@ docker compose up -d --build
 docker compose down
 ```
 
-データベースのデータも消す場合は `-v` を付けます。
+DB のデータも消して作り直す場合は `-v` を付けます。次に起動したとき、`sql/` の `*.sql` がファイル名の順（`initialize.sql` → `registered_data.sql`）に実行されます。
 
 ```bash
 docker compose down -v
 ```
 
-### コンテナに入る
-
-```bash
-docker compose exec php bash
-```
-
-```bash
-docker compose exec working bash
-```
-
 ### MySQL に接続する
 
 ```bash
-docker compose exec mysql mysql -u root -p
+docker compose exec mysql mysql -uroot -p soshage_db
 ```
 
-パスワードは `docker-compose.yml` の `MYSQL_ROOT_PASSWORD` に設定した値です。
+パスワードは `docker-compose.yml` の `MYSQL_ROOT_PASSWORD` です。ホストから接続するときはポート `3307` を使います。
 
-PHP からはホスト名 `mysql` で接続できます。
+### 登録データを書き出す
 
-```php
-$pdo = new PDO('mysql:host=mysql;charset=utf8mb4', 'root', 'パスワード');
-```
-
-### 初期化用 SQL を実行する
-
-`initialize.sql` はコンテナの `/root/initialize.sql` にコピーされますが、自動では実行されません。必要なときに手動で実行してください。
+登録画面で保存すると `sql/registered_data.sql` に自動で書き出されます。手動で書き出すときは次のコマンドを使います。
 
 ```bash
-docker compose exec mysql sh -c 'mysql -u root -p < /root/initialize.sql'
+docker compose exec web php /var/www/html/batch/export_registered_data.php
 ```
 
-`DockerProject/sql/` に置いた SQL ファイルも、同じ方法で `/root/sql/` から実行できます。
+書き出したファイルを commit すると、次にクローンした環境でも同じキャラ・音動機が使えます（詳しくは仕様書の 13章）。
 
-## PHP の設定
-
-- `php.ini`: すべてのエラーを画面に表示し、`/var/log/apache2/php_error.log` にも記録します。
-- `php_apache2.conf`: ドキュメントルートを `/var/www/html` にし、アクセスログを `php_access.log`、エラーログを `php_error.log` に出力します。
-
-ログは次のコマンドで確認できます。
+### ログを見る
 
 ```bash
-docker compose exec php tail -f /var/log/apache2/php_error.log
+docker compose exec web tail -f /var/log/cron.log
+```
+
+```bash
+docker compose logs -f mng
 ```
 
 ## 注意
 
-- `docker-compose.yml` の `MYSQL_ROOT_PASSWORD` は学習用の値です。公開する環境では必ず変更してください。
-- ポート 80 を別のアプリが使っていると `php` コンテナが起動しません。その場合は `docker-compose.yml` の `ports` を `"8080:80"` などに変更し、http://localhost:8080/info.php で開いてください。
+- `docker-compose.yml` の `MYSQL_ROOT_PASSWORD` は学習用の値です。公開する環境では変更してください。
+- カード画像（`htdocs/images/cards/*.png`）は各自の PC に置き、GitHub には上げません。
