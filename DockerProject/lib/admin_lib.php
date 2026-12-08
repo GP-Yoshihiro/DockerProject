@@ -359,6 +359,73 @@ function admin_set_banner_pickups(PDO $pdo, ?int $card_id, ?int $engine_id): voi
 }
 
 // ---------------------------------------------------------------
+// キャラの削除
+// ---------------------------------------------------------------
+
+/**
+ * キャラを参照している行（キャラを消すときに一緒に消す・外す）
+ *   delete … 行を消す（所持カードを消すと、チームからも外れ、装備していた音動機は外れる）
+ *   null   … 参照を外す（専用音動機は、専用ではない音動機として残す）
+ */
+const CARD_REFERENCES = [
+    ['delete', 'user_box_items',  'card_id'],
+    ['delete', 'gacha_items',     'card_id'],
+    ['delete', 'gacha_histories', 'card_id'],
+    ['delete', 'user_cards',      'card_id'],
+    ['null',   'w_engines',       'signature_card_id'],
+    ['null',   'banners',         'pickup_card_id'],
+];
+
+/**
+ * キャラを参照している行を消す・外す SQL。$condition は「= 5」「NOT IN (1, 2)」など
+ */
+function card_reference_cleanup_sql(string $condition): array
+{
+    return array_map(fn ($r) => $r[0] === 'delete'
+        ? "DELETE FROM {$r[1]} WHERE {$r[2]} {$condition}"
+        : "UPDATE {$r[1]} SET {$r[2]} = NULL WHERE {$r[2]} {$condition}", CARD_REFERENCES);
+}
+
+/**
+ * キャラを削除する。戻り値はキャラの名前
+ *   プレイヤーの所持カード・ガチャのラインナップと履歴からも消える。専用音動機は専用ではなくなる
+ *   スキルは、ほかのキャラ・敵が使っていなければ一緒に消す
+ *   ガチャのピックアップに設定しているキャラは消せない（先にピックアップを変える）
+ */
+function admin_delete_card(PDO $pdo, int $card_id): string
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT name, skill_id FROM cards WHERE id = ? FOR UPDATE");
+        $stmt->execute([$card_id]);
+        $card = $stmt->fetch();
+        if (!$card) {
+            throw new GameException('キャラが見つかりません。');
+        }
+        $stmt = $pdo->prepare("SELECT name FROM banners WHERE pickup_card_id = ?");
+        $stmt->execute([$card_id]);
+        if ($banners = $stmt->fetchAll(PDO::FETCH_COLUMN)) {
+            throw new GameException("「{$card['name']}」はガチャのピックアップ（" . implode('・', $banners) . '）に設定しているので削除できません。先にピックアップを変えてください。');
+        }
+        foreach (card_reference_cleanup_sql('= ?') as $sql) {
+            $pdo->prepare($sql)->execute([$card_id]);
+        }
+        $pdo->prepare("DELETE FROM cards WHERE id = ?")->execute([$card_id]);
+        $stmt = $pdo->prepare("
+            DELETE FROM skills WHERE id = ?
+              AND NOT EXISTS (SELECT 1 FROM cards WHERE skill_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM enemies WHERE skill_id = ?)
+        ");
+        $stmt->execute([$card['skill_id'], $card['skill_id'], $card['skill_id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    return $card['name'];
+}
+
+// ---------------------------------------------------------------
 // 登録データの書き出し（次にクローンしたとき・DB を作り直したときにも使えるように）
 // ---------------------------------------------------------------
 
@@ -372,15 +439,23 @@ function admin_set_banner_pickups(PDO $pdo, ?int $card_id, ?int $engine_id): voi
 const REGISTERED_DATA_FILE = 'registered_data.sql';
 
 /**
+ * サンプルデータ（テストユーザーの初期カード・対戦相手のチーム・旧ガチャのラインナップ）: sql/sample_data.sql
+ *   登録データのキャラを使うので、registered_data.sql の後に実行する（ファイル名の順でも後になる）
+ *   まだ何も入っていないところにだけ入れるので、登録データを読み込んだあとにも毎回実行する
+ *   （キャラを消して所持カード・ラインナップが空になったときに、今いるキャラで埋め直す）
+ */
+const SAMPLE_DATA_FILE = 'sample_data.sql';
+
+/**
  * 書き出すテーブルと、その順番（外部キーの参照先から先に入れる）
  *   mode: upsert  … INSERT ... ON DUPLICATE KEY UPDATE（今ある行を上書き。消した行はそのまま残る）
- *         sync    … upsert に加えて、書き出した中に無い行を消す（画面から削除できる敵）
+ *         sync    … upsert に加えて、書き出した中に無い行を消す（画面から削除できるキャラ・敵と、そのスキル）
  *         replace … いったん全部消してから入れ直す（ステージのウェーブ。主キーが複数の列）
  *   order: 並び順（id が無いテーブルもあるため）
  */
 const REGISTERED_DATA_TABLES = [
-    'skills'      => ['label' => 'スキル',             'mode' => 'upsert',  'order' => 'id'],
-    'cards'       => ['label' => 'キャラ',             'mode' => 'upsert',  'order' => 'id'],
+    'skills'      => ['label' => 'スキル',             'mode' => 'sync',    'order' => 'id'],
+    'cards'       => ['label' => 'キャラ',             'mode' => 'sync',    'order' => 'id'],
     'w_engines'   => ['label' => '音動機',             'mode' => 'upsert',  'order' => 'id'],
     'banners'     => ['label' => 'ガチャのピックアップ', 'mode' => 'upsert',  'order' => 'id'],
     'enemies'     => ['label' => '敵',                 'mode' => 'sync',    'order' => 'id'],
@@ -388,9 +463,17 @@ const REGISTERED_DATA_TABLES = [
     'stage_waves' => ['label' => 'ステージの敵',       'mode' => 'replace', 'order' => 'stage_id, wave, position'],
 ];
 
-function registered_data_path(): string
+function registered_data_path(string $file = REGISTERED_DATA_FILE): string
 {
-    return dirname(__DIR__) . '/sql/' . REGISTERED_DATA_FILE;
+    return dirname(__DIR__) . '/sql/' . $file;
+}
+
+/**
+ * 「$ids に無い」の条件（列名の後ろに付ける）。$ids が空なら全部の行
+ */
+function not_in_ids(array $ids): string
+{
+    return $ids ? 'NOT IN (' . implode(', ', array_map('intval', $ids)) . ')' : 'IS NOT NULL';
 }
 
 /**
@@ -410,18 +493,26 @@ function export_registered_data(PDO $pdo): string
         'SET NAMES utf8mb4;',
         '',
     ];
-    // 消す・入れ直すテーブルは、参照している側（stage_waves）を先に消しておく
-    $lines[] = '-- 敵・ステージのウェーブは入れ直す（画面で削除・変更した内容を反映するため）';
+    $all = [];
+    foreach (REGISTERED_DATA_TABLES as $table => $t) {
+        $all[$table] = $pdo->query("SELECT * FROM {$table} ORDER BY {$t['order']}")->fetchAll();
+    }
+    $ids = fn (string $table) => array_map(fn ($r) => (int)$r['id'], $all[$table]);
+
+    // 画面で削除したキャラ・敵を消す（このファイルに無いキャラ・敵）。参照している側から先に消す
+    // スキルは、キャラ・敵を入れたあと（最後）に消す（キャラ・敵が前に使っていたスキルを先に消せないため）
+    $lines[] = '-- 削除したキャラ・敵を消す（このファイルに無いキャラ・敵。所持カード・ガチャのラインナップからも消える）';
     $lines[] = 'DELETE FROM stage_waves;';
+    foreach (card_reference_cleanup_sql(not_in_ids($ids('cards'))) as $sql) {
+        $lines[] = $sql . ';';
+    }
+    $lines[] = 'DELETE FROM cards WHERE id ' . not_in_ids($ids('cards')) . ';';
+    $lines[] = 'DELETE FROM enemies WHERE id ' . not_in_ids($ids('enemies')) . ';';
     $lines[] = '';
 
     foreach (REGISTERED_DATA_TABLES as $table => $t) {
-        $rows = $pdo->query("SELECT * FROM {$table} ORDER BY {$t['order']}")->fetchAll();
+        $rows = $all[$table];
         $lines[] = "-- {$t['label']}（{$table}）: " . count($rows) . '件';
-        if ($t['mode'] === 'sync') {
-            $ids = array_map(fn ($r) => (int)$r['id'], $rows);
-            $lines[] = "DELETE FROM {$table}" . ($ids ? ' WHERE id NOT IN (' . implode(', ', $ids) . ')' : '') . ';';
-        }
         if (!$rows) {
             $lines[] = '';
             continue;
@@ -441,6 +532,9 @@ function export_registered_data(PDO $pdo): string
         }
         $lines[] = '';
     }
+    $lines[] = '-- 使わなくなったスキル（このファイルに無いスキル）を消す';
+    $lines[] = 'DELETE FROM skills WHERE id ' . not_in_ids($ids('skills')) . ';';
+    $lines[] = '';
     return implode("\n", $lines);
 }
 
@@ -545,7 +639,7 @@ function split_registered_data_sql(string $sql): array
 }
 
 /**
- * sql/registered_data.sql を今の DB に読み込む。戻り値は件数
+ * sql/registered_data.sql を今の DB に読み込む。続けて sql/sample_data.sql も実行する。戻り値は件数
  * 1つのトランザクションで実行するので、途中でエラーになったら何も変わらない
  */
 function import_registered_data(PDO $pdo): array
@@ -556,6 +650,11 @@ function import_registered_data(PDO $pdo): array
         throw new GameException('sql/' . REGISTERED_DATA_FILE . ' が見つかりません。');
     }
     $statements = split_registered_data_sql($sql);
+    // サンプルデータ（初期カードなど）は、空になったところだけ今いるキャラで埋める
+    $sample_path = registered_data_path(SAMPLE_DATA_FILE);
+    if (is_file($sample_path)) {
+        $statements = array_merge($statements, split_registered_data_sql((string)file_get_contents($sample_path)));
+    }
     ensure_registered_data_state($pdo);
 
     $pdo->beginTransaction();
