@@ -589,15 +589,15 @@ CREATE TABLE shop_items (
 
 -- 敵マスタデータ
 INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id, image) VALUES
-(1, 'スライム', 300, 70, 20, 80, 'physical', NULL, NULL, 'slime.png'),
-(2, 'アイスバット', 450, 115, 35, 120, 'fire', 'ice', NULL, 'ice_bat.png'),
-(3, 'フロストウルフ', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
-(4, 'スクラップドローン', 650, 160, 85, 115, 'electric', 'physical', NULL, 'scrap_drone.png'),
-(5, 'アイアンゴーレム', 2800, 200, 140, 60, 'electric', 'physical', 101, 'iron_golem.png'),
-(6, 'ボルトスピリット', 800, 195, 80, 125, 'ice', 'electric', NULL, 'volt_spirit.png'),
-(7, 'サンダーナイト', 1800, 235, 130, 95, 'ether', 'electric', 102, 'thunder_knight.png'),
-(8, 'シャドウ', 1500, 270, 125, 110, 'fire', 'ether', NULL, 'shadow.png'),
-(9, 'ヴォイドドラゴン', 8000, 340, 170, 90, 'fire', 'ether', 103, 'void_dragon.png');
+(1, '電離体・ドッペルゲンガー', 300, 70, 20, 80, 'physical', NULL, NULL, 'slime.png'),
+(2, 'ホーネット', 450, 115, 35, 120, 'fire', 'ice', NULL, 'ice_bat.png'),
+(3, 'ミアズマの歩者・アカヴォル', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
+(4, 'ブラストスパイダー', 650, 160, 85, 115, 'electric', 'physical', NULL, 'scrap_drone.png'),
+(5, 'アーマーハティ', 2800, 200, 140, 60, 'electric', 'physical', 101, 'iron_golem.png'),
+(6, 'アルラウネ', 800, 195, 80, 125, 'ice', 'electric', NULL, 'volt_spirit.png'),
+(7, 'タナトス', 1800, 235, 130, 95, 'ether', 'electric', 102, 'thunder_knight.png'),
+(8, 'デュラハン', 1500, 270, 125, 110, 'fire', 'ether', NULL, 'shadow.png'),
+(9, 'マリオネット・ツインズ', 8000, 340, 170, 90, 'fire', 'ether', 103, 'void_dragon.png');
 
 -- ステージマスタデータ
 -- 推奨レベル・目標ターンは、バトルをシミュレーションして調整した値
