@@ -1,28 +1,37 @@
+version: '3.8'
 services:
-  working:
-    build: ./working
-    volumes:
-      - ./storage:/storage
-    command: ["tail", "-f", "/dev/null"]
-
-  mysql:
-    build: ./mysql
-    volumes:
-      - ./sql:/root/sql
-      - db_data:/var/lib/mysql
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: 'p@ssword'
-
-  php:
-    build: ./php
-    volumes:
-      - ./htdocs:/var/www/html
-    restart: always
+  web:
+    build: .
     ports:
-      - "80:80"
+      - "8080:80"
+    volumes:
+      # 公開フォルダ（ブラウザから見えるのは htdocs の中だけ）
+      - ./htdocs:/var/www/html
+      # 共通処理（DB接続など）。公開フォルダの外に置き、ブラウザから直接見えないようにする
+      - ./lib:/var/www/lib
+      # 資料05: ガチャ結果の出力先（JSON / CSV）。公開フォルダの外に置く
+      - ./output:/var/www/output
+      # 登録画面で登録・編集した内容を sql/registered_data.sql に書き出す（次のクローン・DB の作り直しでも使えるように）
+      - ./sql:/var/www/sql
     depends_on:
       - mysql
+  # 資料05 応用: 管理用コンテナ。cron で output のファイルを storage へ移動する
+  mng:
+    build: ./mng
+    volumes:
+      - ./output:/var/www/output
+      - ./storage:/storage
+  mysql:
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci # ← 追加
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: soshage_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+      - mysql_data:/var/lib/mysql
 
 volumes:
-    db_data: {}
+  mysql_data:
