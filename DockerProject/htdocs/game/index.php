@@ -38,7 +38,7 @@ $recent = fetch_recent_battles($pdo, $user_id);
         <a class="home-tile" href="shop.php"><strong>ショップ</strong><span>メダルで交換</span></a>
         <a class="home-tile" href="/battle/ranking.php"><strong>ランキング</strong><span>対戦の勝率（1分ごとに更新）</span></a>
         <a class="home-tile tile-debug" href="debug.php"><strong>デバッグ</strong><span>アイテムの付与</span></a>
-        <a class="home-tile tile-debug" href="admin.php"><strong>登録画面</strong><span>キャラ・音動機・ピックアップ</span></a>
+        <a class="home-tile tile-debug" href="admin.php"><strong>登録画面</strong><span>キャラ・音動機・ピックアップ・敵・ステージ</span></a>
     </div>
 
     <h2>チーム</h2>

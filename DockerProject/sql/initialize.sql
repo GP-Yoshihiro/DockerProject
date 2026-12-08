@@ -5,6 +5,8 @@ USE soshage_db;
 -- 接続文字コードを明示
 SET NAMES utf8mb4;
 
+-- 登録データ（sql/registered_data.sql）を最後に書き出した・読み込んだ記録（PHP の lib/admin_lib.php が作る）
+DROP TABLE IF EXISTS registered_data_state;
 DROP TABLE IF EXISTS banner_histories;
 DROP TABLE IF EXISTS user_gacha_pity;
 DROP TABLE IF EXISTS banners;
@@ -140,37 +142,15 @@ INSERT INTO users (id, name) VALUES
 (3, 'yamada'),
 (4, 'azuma');
 
--- スキルマスタデータ（1〜10: カード用 / 101〜: 敵用）
+-- スキルマスタデータ（敵用。キャラのスキルは登録画面で登録する → sql/registered_data.sql）
 INSERT INTO skills (id, name, effect, power, cooldown, duration) VALUES
-(1, '聖なる光', 'damage_all', 160, 4, 0),
-(2, '紅蓮の一撃', 'damage_single', 280, 3, 0),
-(3, '戦術指揮', 'buff_atk', 30, 4, 3),
-(4, 'サンダーボルト', 'damage_single', 240, 3, 0),
-(5, '鉄壁の構え', 'taunt', 40, 4, 2),
-(6, '癒しの氷雨', 'heal_all', 150, 4, 0),
-(7, '旋風脚', 'damage_all', 130, 3, 0),
-(8, '雷の盾', 'taunt', 30, 4, 2),
-(9, 'ヒール', 'heal_single', 250, 3, 0),
-(10, '氷結の呪い', 'debuff_def', 30, 4, 2),
 (101, '地響き', 'damage_all', 90, 3, 0),
 (102, '雷撃', 'damage_single', 180, 3, 0),
 (103, '虚無の息吹', 'damage_all', 140, 3, 0),
 (104, '凍える吐息', 'damage_all', 80, 4, 0);
 
--- カードマスタデータ（6〜10 は追加キャラ。画像は各自で htdocs/images/cards/ に置く）
--- S級: マリー・ミカ・アオイ / A級: それ以外
--- 新しいキャラは「登録画面」（/game/admin.php）から、htdocs/images/zzz/ の画像を選んで登録する
-INSERT INTO cards (id, name, hp, atk, def, spd, rarity, attribute, role, skill_id, image, cutin_image) VALUES
-(1, 'マリー', 810, 192, 72, 112, 5, 'ether', 'attacker', 1, 'mary.png', 'mary01.png'),
-(2, 'ミカ', 702, 168, 63, 114, 5, 'fire', 'attacker', 2, 'mika.png', NULL),
-(3, 'キサキ', 660, 114, 66, 105, 3, 'ether', 'support', 3, 'kisaki.png', NULL),
-(4, 'ケイ', 504, 120, 45, 112, 3, 'electric', 'attacker', 4, 'kei.png', NULL),
-(5, 'カズサ', 624, 68, 63, 89, 3, 'physical', 'tank', 5, 'kazusa.png', NULL),
-(6, 'アオイ', 858, 119, 70, 95, 5, 'ice', 'healer', 6, 'aoi.png', NULL),
-(7, 'レン', 594, 144, 54, 112, 3, 'physical', 'attacker', 7, 'ren.png', NULL),
-(8, 'ツバサ', 858, 96, 84, 89, 3, 'electric', 'tank', 8, 'tsubasa.png', NULL),
-(9, 'シオン', 616, 85, 50, 95, 3, 'fire', 'healer', 9, 'shion.png', NULL),
-(10, 'ユズハ', 480, 81, 50, 107, 3, 'ice', 'support', 10, 'yuzuha.png', NULL);
+-- カードマスタデータ: 初期データには入れない
+-- キャラは「登録画面」（/game/admin.php）から、htdocs/images/zzz/ の画像を選んで登録する（sql/registered_data.sql に保存される）
 
 -- アイテムマスタデータ
 INSERT INTO items (id, name, category, attribute, exp_value, description) VALUES
@@ -190,26 +170,7 @@ INSERT INTO items (id, name, category, attribute, exp_value, description) VALUES
 (33, 'チューニングパーツ（大）', 'engine_exp', NULL, 2000, '音動機に経験値 2000'),
 (35, 'チューニングコア', 'engine_evolution', NULL, NULL, '音動機の進化に使う');
 
--- 所持カードデータ（テストユーザーの初期カード・対戦相手のサンプル）
-INSERT INTO user_cards (id, user_id, card_id, level, exp, evolution, limit_break) VALUES
--- テストユーザー（初期カード）
-(1, 1, 2, 1, 0, 0, 0),
-(2, 1, 3, 1, 0, 0, 0),
-(3, 1, 4, 1, 0, 0, 0),
-(4, 1, 5, 1, 0, 0, 0),
-(5, 1, 9, 1, 0, 0, 0),
--- takahasi（強い）
-(6, 2, 1, 40, 0, 2, 2),
-(7, 2, 6, 35, 0, 2, 0),
-(8, 2, 8, 35, 0, 2, 1),
--- yamada
-(9, 3, 7, 15, 0, 0, 1),
-(10, 3, 4, 18, 0, 0, 0),
-(11, 3, 10, 12, 0, 0, 0),
--- azuma
-(12, 4, 5, 10, 0, 0, 0),
-(13, 4, 9, 8, 0, 0, 0),
-(14, 4, 3, 10, 0, 0, 0);
+-- 所持カード（テストユーザーの初期カード・対戦相手のサンプル）は sql/sample_data.sql（登録したキャラを使うため）
 
 -- 所持アイテム（テストユーザーの初期アイテム）
 INSERT INTO user_items (user_id, item_id, quantity) VALUES
@@ -275,53 +236,7 @@ INSERT INTO gachas (id, name, type, start_at, end_at) VALUES
 (3, '終了済みガチャ', 'normal', '2026-01-01 00:00:00', '2026-01-31 23:59:59'),
 (4, 'ボックスガチャ', 'box', '2026-01-01 00:00:00', NULL);
 
--- ラインナップ（重みの合計はどれも 100 にしてあるので、重み = 排出率(%)）
---   UR: マリー / SSR: ミカ・アオイ / SR: キサキ・レン・ツバサ / R: ケイ・シオン / N: カズサ・ユズハ
-INSERT INTO gacha_items (gacha_id, card_id, weight) VALUES
--- 通常ガチャ（UR 1% / SSR 4% / SR 15% / R 30% / N 50%）
-(1, 1, 1),
-(1, 2, 2),
-(1, 6, 2),
-(1, 3, 5),
-(1, 7, 5),
-(1, 8, 5),
-(1, 4, 15),
-(1, 9, 15),
-(1, 5, 25),
-(1, 10, 25),
--- 期間限定ガチャ（UR 5% / SSR 10% / SR 15% / R 30% / N 40%）
-(2, 1, 5),
-(2, 2, 5),
-(2, 6, 5),
-(2, 3, 5),
-(2, 7, 5),
-(2, 8, 5),
-(2, 4, 15),
-(2, 9, 15),
-(2, 5, 20),
-(2, 10, 20),
--- 終了済みガチャ
-(3, 1, 1),
-(3, 2, 2),
-(3, 6, 2),
-(3, 3, 5),
-(3, 7, 5),
-(3, 8, 5),
-(3, 4, 15),
-(3, 9, 15),
-(3, 5, 25),
-(3, 10, 25),
--- ボックスガチャ（箱の中身: 合計100個）
-(4, 1, 1),
-(4, 2, 2),
-(4, 6, 1),
-(4, 3, 4),
-(4, 7, 3),
-(4, 8, 3),
-(4, 4, 13),
-(4, 9, 13),
-(4, 5, 30),
-(4, 10, 30);
+-- ラインナップ（gacha_items）は sql/sample_data.sql（登録したキャラを使うため）
 
 
 -- =========================================================
@@ -375,20 +290,7 @@ INSERT INTO user_teams (id, user_id, name) VALUES
 (5, 3, 'yamada のチーム'),
 (6, 4, 'azuma のチーム');
 
-INSERT INTO user_team_members (team_id, position, user_card_id) VALUES
--- テストユーザーのチーム1（カズサ・ミカ・シオン）
-(1, 1, 4),
-(1, 2, 1),
-(1, 3, 5),
-(4, 1, 8),
-(4, 2, 6),
-(4, 3, 7),
-(5, 1, 9),
-(5, 2, 10),
-(5, 3, 11),
-(6, 1, 12),
-(6, 2, 14),
-(6, 3, 13);
+-- チームのメンバー（user_team_members）は sql/sample_data.sql（登録したキャラを使うため）
 
 
 -- =========================================================
@@ -589,25 +491,25 @@ CREATE TABLE shop_items (
 
 -- 敵マスタデータ
 INSERT INTO enemies (id, name, hp, atk, def, spd, weakness, resistance, skill_id, image) VALUES
-(1, 'スライム', 300, 70, 20, 80, 'physical', NULL, NULL, 'slime.png'),
-(2, 'アイスバット', 450, 115, 35, 120, 'fire', 'ice', NULL, 'ice_bat.png'),
-(3, 'フロストウルフ', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
-(4, 'スクラップドローン', 650, 160, 85, 115, 'electric', 'physical', NULL, 'scrap_drone.png'),
-(5, 'アイアンゴーレム', 2800, 200, 140, 60, 'electric', 'physical', 101, 'iron_golem.png'),
-(6, 'ボルトスピリット', 800, 195, 80, 125, 'ice', 'electric', NULL, 'volt_spirit.png'),
-(7, 'サンダーナイト', 1800, 235, 130, 95, 'ether', 'electric', 102, 'thunder_knight.png'),
-(8, 'シャドウ', 1500, 270, 125, 110, 'fire', 'ether', NULL, 'shadow.png'),
-(9, 'ヴォイドドラゴン', 8000, 340, 170, 90, 'fire', 'ether', 103, 'void_dragon.png');
+(1, '電離体・ドッペルゲンガー', 300, 70, 20, 80, 'physical', NULL, NULL, 'slime.png'),
+(2, 'ホーネット', 450, 115, 35, 120, 'fire', 'ice', NULL, 'ice_bat.png'),
+(3, 'ハティアルファ・蓄エネ型', 1100, 150, 55, 100, 'fire', 'ice', 104, 'frost_wolf.png'),
+(4, 'ブラストスパイダー', 650, 160, 85, 115, 'electric', 'physical', NULL, 'scrap_drone.png'),
+(5, 'アーマーハティ', 2800, 200, 140, 60, 'electric', 'physical', 101, 'iron_golem.png'),
+(6, 'アルラウネ', 800, 195, 80, 125, 'ice', 'electric', NULL, 'volt_spirit.png'),
+(7, 'タナトス', 1800, 235, 130, 95, 'ether', 'electric', 102, 'thunder_knight.png'),
+(8, 'デュラハン', 1500, 270, 125, 110, 'fire', 'ether', NULL, 'shadow.png'),
+(9, 'マリオネット・ツインズ', 8000, 340, 170, 90, 'fire', 'ether', 103, 'void_dragon.png');
 
 -- ステージマスタデータ
 -- 推奨レベル・目標ターンは、バトルをシミュレーションして調整した値
 --   （初期チーム カズサ・ミカ・シオン で: ステージ3 は Lv12〜15、ステージ4 は Lv30 前後、ボスは編成次第で Lv40〜45）
 INSERT INTO stages (id, name, description, recommended_level, target_turns, exp, is_boss) VALUES
-(1, '始まりの草原', 'スライムが住む穏やかな草原。まずはここで腕試し。', 1, 5, 150, FALSE),
-(2, '凍てつく洞窟', '氷の魔物が潜む洞窟。炎の攻撃がよく効く。', 5, 8, 250, FALSE),
-(3, '廃工場', '暴走した機械が動き回る工場跡。物理攻撃は効きにくい。', 15, 12, 400, FALSE),
-(4, '雷鳴の塔', '雷の力に満ちた塔。電気の攻撃はほとんど効かない。', 30, 15, 600, FALSE),
-(5, '【BOSS】虚無の竜', '全てを飲み込む竜が待ち受ける。エーテルの力は通じない。', 45, 18, 1000, TRUE);
+(1, 'ホロウ外縁部', '電離体・ドッペルゲンガーが漂うホロウの入口。まずはここで腕試し。物理攻撃がよく効く。', 1, 5, 150, FALSE),
+(2, '廃線トンネル', 'ホーネットの群れと、ハティアルファ・蓄エネ型が潜む廃線。炎の攻撃がよく効き、氷は効きにくい。', 5, 8, 250, FALSE),
+(3, '旧工業区画', 'ブラストスパイダーとアーマーハティがうろつく工場跡。電気の攻撃がよく効き、物理攻撃は効きにくい。', 15, 12, 400, FALSE),
+(4, '侵蝕の庭園', 'アルラウネが咲き乱れ、タナトスが待ち受ける庭園。氷とエーテルがよく効き、電気の攻撃はほとんど効かない。', 30, 15, 600, FALSE),
+(5, '【BOSS】マリオネット・ツインズ', 'デュラハンの群れの奥で、マリオネット・ツインズが待ち受ける。炎がよく効き、エーテルの力は通じない。', 45, 18, 1000, TRUE);
 
 INSERT INTO stage_waves (stage_id, wave, position, enemy_id) VALUES
 (1, 1, 1, 1), (1, 1, 2, 1), (1, 1, 3, 1),
@@ -748,13 +650,13 @@ CREATE TABLE banner_histories (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 音動機マスタデータ
---   1〜3: 既存のS級キャラの専用音動機（画像なし）
+--   1〜3: 以前の初期キャラ（削除済み）の専用音動機だったもの（画像なし・ガチャから出ない）
 --   11〜17: A01〜A07（A01〜A05 は属性汎用、A06 スキル、A07 回復）
 --   21〜36: B01〜B16（B01〜B05 は属性汎用、B06〜 は汎用）
 INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, effect_type, effect_attribute, effect_value, signature_card_id, signature_value, pool) VALUES
-(1, '聖光のタクト', 4, NULL, 48, 'atk', 12, 'atk_pct', NULL, 12, 1, 30, 'limited'),
-(2, '紅蓮のギア', 4, NULL, 48, 'atk', 12, 'skill_dmg', NULL, 15, 2, 30, 'standard'),
-(3, '氷雨のオルゴール', 4, NULL, 45, 'hp', 12, 'heal', NULL, 15, 6, 30, 'standard'),
+(1, '聖光のタクト', 4, NULL, 48, 'atk', 12, 'atk_pct', NULL, 12, NULL, 30, 'limited'),
+(2, '紅蓮のギア', 4, NULL, 48, 'atk', 12, 'skill_dmg', NULL, 15, NULL, 30, 'standard'),
+(3, '氷雨のオルゴール', 4, NULL, 45, 'hp', 12, 'heal', NULL, 15, NULL, 30, 'standard'),
 (11, 'エーテル増幅器', 2, 'zzz/sound engine/A01.png', 40, 'atk', 10, 'attr_dmg', 'ether', 15, NULL, 0, 'standard'),
 (12, '炎熱増幅器', 2, 'zzz/sound engine/A02.png', 40, 'atk', 10, 'attr_dmg', 'fire', 15, NULL, 0, 'standard'),
 (13, '氷結増幅器', 2, 'zzz/sound engine/A03.png', 40, 'atk', 10, 'attr_dmg', 'ice', 15, NULL, 0, 'standard'),
@@ -779,10 +681,7 @@ INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, e
 (35, '技巧のバネ', 1, 'zzz/sound engine/B15.png', 32, 'def', 8, 'skill_dmg', NULL, 8, NULL, 0, 'standard'),
 (36, '疾風のバネ', 1, 'zzz/sound engine/B16.png', 32, 'hp', 8, 'spd', NULL, 4, NULL, 0, 'standard');
 
--- マリーは限定キャラ（ピックアップのときだけ出る）。専用音動機も限定
-UPDATE cards SET pool = 'limited' WHERE id = 1;
-
 INSERT INTO banners (id, name, type, pickup_card_id, pickup_engine_id) VALUES
-(1, 'Sキャラ ピックアップ', 'char', 1, NULL),
+(1, 'Sキャラ ピックアップ', 'char', NULL, NULL),
 (2, 'モチーフ音動機 ピックアップ', 'engine', NULL, 1),
 (3, '恒常ガチャ', 'standard', NULL, NULL);

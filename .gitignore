@@ -5,8 +5,5 @@ DockerProject/htdocs/images/cards/*.png
 DockerProject/output/
 DockerProject/storage/
 
-# ゲーム: 敵キャラの画像（各自のPCに置く。GitHubには上げない）
-DockerProject/htdocs/images/enemies/*.png
-
 # 登録データの書き出し途中の一時ファイル
 DockerProject/sql/*.tmp

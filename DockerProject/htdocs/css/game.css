@@ -383,6 +383,12 @@ html.js .result-panel.show { display: block; animation: fade-in 0.4s; }
 .admin-table .actions { white-space: nowrap; }
 .admin-table .actions form { display: inline; }
 .btn-small { padding: 2px 10px; font-size: 0.8rem; }
+.btn-danger:not(:disabled) { background: var(--danger); box-shadow: none; }
+.admin-form input[type="number"], .admin-form textarea { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; color: var(--text); background: #fff; }
+.admin-form textarea { resize: vertical; }
+.admin-form label.wide, .admin-form > h3 { grid-column: 1 / -1; }
+.admin-form > h3 { margin: 0; }
+.stage-form { padding: 12px 0 16px; border-top: 1px solid var(--border); }
 @media (max-width: 600px) {
     .admin-table { display: block; overflow-x: auto; }
     .banner-pickup, .banner-pickup img { width: 120px; height: 160px; flex-basis: 120px; }

@@ -359,6 +359,73 @@ function admin_set_banner_pickups(PDO $pdo, ?int $card_id, ?int $engine_id): voi
 }
 
 // ---------------------------------------------------------------
+// キャラの削除
+// ---------------------------------------------------------------
+
+/**
+ * キャラを参照している行（キャラを消すときに一緒に消す・外す）
+ *   delete … 行を消す（所持カードを消すと、チームからも外れ、装備していた音動機は外れる）
+ *   null   … 参照を外す（専用音動機は、専用ではない音動機として残す）
+ */
+const CARD_REFERENCES = [
+    ['delete', 'user_box_items',  'card_id'],
+    ['delete', 'gacha_items',     'card_id'],
+    ['delete', 'gacha_histories', 'card_id'],
+    ['delete', 'user_cards',      'card_id'],
+    ['null',   'w_engines',       'signature_card_id'],
+    ['null',   'banners',         'pickup_card_id'],
+];
+
+/**
+ * キャラを参照している行を消す・外す SQL。$condition は「= 5」「NOT IN (1, 2)」など
+ */
+function card_reference_cleanup_sql(string $condition): array
+{
+    return array_map(fn ($r) => $r[0] === 'delete'
+        ? "DELETE FROM {$r[1]} WHERE {$r[2]} {$condition}"
+        : "UPDATE {$r[1]} SET {$r[2]} = NULL WHERE {$r[2]} {$condition}", CARD_REFERENCES);
+}
+
+/**
+ * キャラを削除する。戻り値はキャラの名前
+ *   プレイヤーの所持カード・ガチャのラインナップと履歴からも消える。専用音動機は専用ではなくなる
+ *   スキルは、ほかのキャラ・敵が使っていなければ一緒に消す
+ *   ガチャのピックアップに設定しているキャラは消せない（先にピックアップを変える）
+ */
+function admin_delete_card(PDO $pdo, int $card_id): string
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT name, skill_id FROM cards WHERE id = ? FOR UPDATE");
+        $stmt->execute([$card_id]);
+        $card = $stmt->fetch();
+        if (!$card) {
+            throw new GameException('キャラが見つかりません。');
+        }
+        $stmt = $pdo->prepare("SELECT name FROM banners WHERE pickup_card_id = ?");
+        $stmt->execute([$card_id]);
+        if ($banners = $stmt->fetchAll(PDO::FETCH_COLUMN)) {
+            throw new GameException("「{$card['name']}」はガチャのピックアップ（" . implode('・', $banners) . '）に設定しているので削除できません。先にピックアップを変えてください。');
+        }
+        foreach (card_reference_cleanup_sql('= ?') as $sql) {
+            $pdo->prepare($sql)->execute([$card_id]);
+        }
+        $pdo->prepare("DELETE FROM cards WHERE id = ?")->execute([$card_id]);
+        $stmt = $pdo->prepare("
+            DELETE FROM skills WHERE id = ?
+              AND NOT EXISTS (SELECT 1 FROM cards WHERE skill_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM enemies WHERE skill_id = ?)
+        ");
+        $stmt->execute([$card['skill_id'], $card['skill_id'], $card['skill_id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    return $card['name'];
+}
+
+// ---------------------------------------------------------------
 // 登録データの書き出し（次にクローンしたとき・DB を作り直したときにも使えるように）
 // ---------------------------------------------------------------
 
@@ -371,39 +438,81 @@ function admin_set_banner_pickups(PDO $pdo, ?int $card_id, ?int $engine_id): voi
  */
 const REGISTERED_DATA_FILE = 'registered_data.sql';
 
-/** 書き出すテーブルと、その順番（外部キーの参照先から先に入れる） */
+/**
+ * サンプルデータ（テストユーザーの初期カード・対戦相手のチーム・旧ガチャのラインナップ）: sql/sample_data.sql
+ *   登録データのキャラを使うので、registered_data.sql の後に実行する（ファイル名の順でも後になる）
+ *   まだ何も入っていないところにだけ入れるので、登録データを読み込んだあとにも毎回実行する
+ *   （キャラを消して所持カード・ラインナップが空になったときに、今いるキャラで埋め直す）
+ */
+const SAMPLE_DATA_FILE = 'sample_data.sql';
+
+/**
+ * 書き出すテーブルと、その順番（外部キーの参照先から先に入れる）
+ *   mode: upsert  … INSERT ... ON DUPLICATE KEY UPDATE（今ある行を上書き。消した行はそのまま残る）
+ *         sync    … upsert に加えて、書き出した中に無い行を消す（画面から削除できるキャラ・敵と、そのスキル）
+ *         replace … いったん全部消してから入れ直す（ステージのウェーブ。主キーが複数の列）
+ *   order: 並び順（id が無いテーブルもあるため）
+ */
 const REGISTERED_DATA_TABLES = [
-    'skills'    => 'スキル',
-    'cards'     => 'キャラ',
-    'w_engines' => '音動機',
-    'banners'   => 'ガチャのピックアップ',
+    'skills'      => ['label' => 'スキル',             'mode' => 'sync',    'order' => 'id'],
+    'cards'       => ['label' => 'キャラ',             'mode' => 'sync',    'order' => 'id'],
+    'w_engines'   => ['label' => '音動機',             'mode' => 'upsert',  'order' => 'id'],
+    'banners'     => ['label' => 'ガチャのピックアップ', 'mode' => 'upsert',  'order' => 'id'],
+    'enemies'     => ['label' => '敵',                 'mode' => 'sync',    'order' => 'id'],
+    'stages'      => ['label' => 'ステージ',           'mode' => 'upsert',  'order' => 'id'],
+    'stage_waves' => ['label' => 'ステージの敵',       'mode' => 'replace', 'order' => 'stage_id, wave, position'],
 ];
 
-function registered_data_path(): string
+function registered_data_path(string $file = REGISTERED_DATA_FILE): string
 {
-    return dirname(__DIR__) . '/sql/' . REGISTERED_DATA_FILE;
+    return dirname(__DIR__) . '/sql/' . $file;
 }
 
 /**
- * 今の登録データ（スキル・キャラ・音動機・ピックアップ）を SQL にする
- * INSERT ... ON DUPLICATE KEY UPDATE なので、何度実行しても同じ結果になり、
- * initialize.sql の初期データ（既存のキャラなど）を編集した内容も上書きで反映される
+ * 「$ids に無い」の条件（列名の後ろに付ける）。$ids が空なら全部の行
+ */
+function not_in_ids(array $ids): string
+{
+    return $ids ? 'NOT IN (' . implode(', ', array_map('intval', $ids)) . ')' : 'IS NOT NULL';
+}
+
+/**
+ * 今の登録データ（スキル・キャラ・音動機・ピックアップ・敵・ステージ）を SQL にする
+ * 何度実行しても同じ結果になり、initialize.sql の初期データ（既存のキャラ・敵など）を編集・削除した内容も反映される
  */
 function export_registered_data(PDO $pdo): string
 {
     $lines = [
-        '-- 登録データ（登録画面・一括登録・一括編集で保存した内容）',
+        '-- 登録データ（登録画面・一括登録・一括編集・敵とステージの登録画面で保存した内容）',
         '-- 書き出し日時: ' . date('Y-m-d H:i:s'),
         '-- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）',
         '-- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます',
-        '-- 今の DB に入れるとき: docker compose exec -T mysql mysql -uroot -prootpassword soshage_db < sql/registered_data.sql',
+        '-- ファイルが DB の内容と違うとき（git pull した後など）は、web コンテナの起動時にも自動で読み込みます',
+        '-- 今の DB に入れるとき: docker compose exec web php /var/www/html/batch/import_registered_data.php',
         '',
         'SET NAMES utf8mb4;',
         '',
     ];
-    foreach (REGISTERED_DATA_TABLES as $table => $label) {
-        $rows = $pdo->query("SELECT * FROM {$table} ORDER BY id")->fetchAll();
-        $lines[] = "-- {$label}（{$table}）: " . count($rows) . '件';
+    $all = [];
+    foreach (REGISTERED_DATA_TABLES as $table => $t) {
+        $all[$table] = $pdo->query("SELECT * FROM {$table} ORDER BY {$t['order']}")->fetchAll();
+    }
+    $ids = fn (string $table) => array_map(fn ($r) => (int)$r['id'], $all[$table]);
+
+    // 画面で削除したキャラ・敵を消す（このファイルに無いキャラ・敵）。参照している側から先に消す
+    // スキルは、キャラ・敵を入れたあと（最後）に消す（キャラ・敵が前に使っていたスキルを先に消せないため）
+    $lines[] = '-- 削除したキャラ・敵を消す（このファイルに無いキャラ・敵。所持カード・ガチャのラインナップからも消える）';
+    $lines[] = 'DELETE FROM stage_waves;';
+    foreach (card_reference_cleanup_sql(not_in_ids($ids('cards'))) as $sql) {
+        $lines[] = $sql . ';';
+    }
+    $lines[] = 'DELETE FROM cards WHERE id ' . not_in_ids($ids('cards')) . ';';
+    $lines[] = 'DELETE FROM enemies WHERE id ' . not_in_ids($ids('enemies')) . ';';
+    $lines[] = '';
+
+    foreach (REGISTERED_DATA_TABLES as $table => $t) {
+        $rows = $all[$table];
+        $lines[] = "-- {$t['label']}（{$table}）: " . count($rows) . '件';
         if (!$rows) {
             $lines[] = '';
             continue;
@@ -413,12 +522,19 @@ function export_registered_data(PDO $pdo): string
         foreach ($rows as $row) {
             $values[] = '(' . implode(', ', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), $row)) . ')';
         }
-        $updates = implode(', ', array_map(fn ($c) => "{$c} = VALUES({$c})", array_filter($cols, fn ($c) => $c !== 'id')));
         $lines[] = "INSERT INTO {$table} (" . implode(', ', $cols) . ") VALUES";
-        $lines[] = implode(",\n", $values);
-        $lines[] = "ON DUPLICATE KEY UPDATE {$updates};";
+        if ($t['mode'] === 'replace') {
+            $lines[] = implode(",\n", $values) . ';';
+        } else {
+            $updates = implode(', ', array_map(fn ($c) => "{$c} = VALUES({$c})", array_filter($cols, fn ($c) => $c !== 'id')));
+            $lines[] = implode(",\n", $values);
+            $lines[] = "ON DUPLICATE KEY UPDATE {$updates};";
+        }
         $lines[] = '';
     }
+    $lines[] = '-- 使わなくなったスキル（このファイルに無いスキル）を消す';
+    $lines[] = 'DELETE FROM skills WHERE id ' . not_in_ids($ids('skills')) . ';';
+    $lines[] = '';
     return implode("\n", $lines);
 }
 
@@ -439,11 +555,120 @@ function save_registered_data(PDO $pdo): array
         @unlink($tmp);
         throw new GameException('登録データを書き出せませんでした。');
     }
+    // このファイルの内容は DB と同じなので、起動時に読み込み直さなくてよい
+    record_registered_data_hash($pdo, hash('sha256', $sql));
+    return registered_data_counts($pdo);
+}
+
+function registered_data_counts(PDO $pdo): array
+{
     $counts = [];
-    foreach (REGISTERED_DATA_TABLES as $table => $label) {
-        $counts[$label] = (int)$pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
+    foreach (REGISTERED_DATA_TABLES as $table => $t) {
+        $counts[$t['label']] = (int)$pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
     }
     return $counts;
+}
+
+// ---------------------------------------------------------------
+// 登録データの読み込み（git pull などでファイルが新しくなったとき）
+// ---------------------------------------------------------------
+
+/**
+ * 最後に書き出した・読み込んだ sql/registered_data.sql の内容（ハッシュ）を DB に覚えておく表
+ * 前から使っている DB にも作れるように、initialize.sql ではなくここで作る
+ */
+function ensure_registered_data_state(PDO $pdo): void
+{
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS registered_data_state (
+            id TINYINT UNSIGNED PRIMARY KEY,
+            file_hash CHAR(64) NOT NULL,
+            updated_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+}
+
+function record_registered_data_hash(PDO $pdo, string $hash): void
+{
+    ensure_registered_data_state($pdo);
+    $stmt = $pdo->prepare("
+        INSERT INTO registered_data_state (id, file_hash, updated_at) VALUES (1, ?, ?)
+        ON DUPLICATE KEY UPDATE file_hash = VALUES(file_hash), updated_at = VALUES(updated_at)
+    ");
+    $stmt->execute([$hash, date('Y-m-d H:i:s')]);
+}
+
+/**
+ * sql/registered_data.sql が、最後に書き出した・読み込んだときから変わっているか
+ * （git pull・クローンでファイルが変わったとき true）。ファイルが無ければ false
+ */
+function registered_data_file_changed(PDO $pdo): bool
+{
+    $path = registered_data_path();
+    if (!is_file($path)) {
+        return false;
+    }
+    ensure_registered_data_state($pdo);
+    $saved = $pdo->query("SELECT file_hash FROM registered_data_state WHERE id = 1")->fetchColumn();
+    return $saved !== hash_file('sha256', $path);
+}
+
+/**
+ * 書き出した SQL を文に分ける
+ * 書き出した SQL は「1行 = 1件」で、値の中の改行は \n にエスケープされているので、
+ * 行末が ; の行で文が終わる。-- で始まる行はコメント
+ */
+function split_registered_data_sql(string $sql): array
+{
+    $statements = [];
+    $buffer = '';
+    foreach (preg_split('/\r?\n/', $sql) as $line) {
+        if ($buffer === '' && (trim($line) === '' || str_starts_with(ltrim($line), '--'))) {
+            continue;
+        }
+        $buffer .= ($buffer === '' ? '' : "\n") . $line;
+        if (str_ends_with(rtrim($line), ';')) {
+            $statements[] = $buffer;
+            $buffer = '';
+        }
+    }
+    if (trim($buffer) !== '') {
+        throw new GameException('登録データのファイルが途中で終わっています（最後の文に ; がありません）。');
+    }
+    return $statements;
+}
+
+/**
+ * sql/registered_data.sql を今の DB に読み込む。続けて sql/sample_data.sql も実行する。戻り値は件数
+ * 1つのトランザクションで実行するので、途中でエラーになったら何も変わらない
+ */
+function import_registered_data(PDO $pdo): array
+{
+    $path = registered_data_path();
+    $sql = is_file($path) ? file_get_contents($path) : false;
+    if ($sql === false) {
+        throw new GameException('sql/' . REGISTERED_DATA_FILE . ' が見つかりません。');
+    }
+    $statements = split_registered_data_sql($sql);
+    // サンプルデータ（初期カードなど）は、空になったところだけ今いるキャラで埋める
+    $sample_path = registered_data_path(SAMPLE_DATA_FILE);
+    if (is_file($sample_path)) {
+        $statements = array_merge($statements, split_registered_data_sql((string)file_get_contents($sample_path)));
+    }
+    ensure_registered_data_state($pdo);
+
+    $pdo->beginTransaction();
+    try {
+        foreach ($statements as $statement) {
+            $pdo->exec($statement);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw new GameException('登録データを読み込めませんでした: ' . $e->getMessage());
+    }
+    record_registered_data_hash($pdo, hash('sha256', $sql));
+    return registered_data_counts($pdo);
 }
 
 /**
