@@ -650,13 +650,9 @@ CREATE TABLE banner_histories (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 音動機マスタデータ
---   1〜3: 以前の初期キャラ（削除済み）の専用音動機だったもの（画像なし・ガチャから出ない）
 --   11〜17: A01〜A07（A01〜A05 は属性汎用、A06 スキル、A07 回復）
 --   21〜36: B01〜B16（B01〜B05 は属性汎用、B06〜 は汎用）
 INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, effect_type, effect_attribute, effect_value, signature_card_id, signature_value, pool) VALUES
-(1, '聖光のタクト', 4, NULL, 48, 'atk', 12, 'atk_pct', NULL, 12, NULL, 30, 'limited'),
-(2, '紅蓮のギア', 4, NULL, 48, 'atk', 12, 'skill_dmg', NULL, 15, NULL, 30, 'standard'),
-(3, '氷雨のオルゴール', 4, NULL, 45, 'hp', 12, 'heal', NULL, 15, NULL, 30, 'standard'),
 (11, 'エーテル増幅器', 2, 'zzz/sound engine/A01.png', 40, 'atk', 10, 'attr_dmg', 'ether', 15, NULL, 0, 'standard'),
 (12, '炎熱増幅器', 2, 'zzz/sound engine/A02.png', 40, 'atk', 10, 'attr_dmg', 'fire', 15, NULL, 0, 'standard'),
 (13, '氷結増幅器', 2, 'zzz/sound engine/A03.png', 40, 'atk', 10, 'attr_dmg', 'ice', 15, NULL, 0, 'standard'),
@@ -683,5 +679,5 @@ INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, e
 
 INSERT INTO banners (id, name, type, pickup_card_id, pickup_engine_id) VALUES
 (1, 'Sキャラ ピックアップ', 'char', NULL, NULL),
-(2, 'モチーフ音動機 ピックアップ', 'engine', NULL, 1),
+(2, 'モチーフ音動機 ピックアップ', 'engine', NULL, NULL),
 (3, '恒常ガチャ', 'standard', NULL, NULL);

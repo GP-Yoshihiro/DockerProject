@@ -377,13 +377,58 @@ const CARD_REFERENCES = [
 ];
 
 /**
- * キャラを参照している行を消す・外す SQL。$condition は「= 5」「NOT IN (1, 2)」など
+ * 音動機を参照している行（音動機を消すときに一緒に消す・外す）
  */
-function card_reference_cleanup_sql(string $condition): array
+const ENGINE_REFERENCES = [
+    ['delete', 'user_w_engines', 'w_engine_id'],
+    ['null',   'banners',        'pickup_engine_id'],
+];
+
+/**
+ * 参照している行を消す・外す SQL。$condition は「= 5」「NOT IN (1, 2)」など
+ */
+function reference_cleanup_sql(array $references, string $condition): array
 {
     return array_map(fn ($r) => $r[0] === 'delete'
         ? "DELETE FROM {$r[1]} WHERE {$r[2]} {$condition}"
-        : "UPDATE {$r[1]} SET {$r[2]} = NULL WHERE {$r[2]} {$condition}", CARD_REFERENCES);
+        : "UPDATE {$r[1]} SET {$r[2]} = NULL WHERE {$r[2]} {$condition}", $references);
+}
+
+function card_reference_cleanup_sql(string $condition): array
+{
+    return reference_cleanup_sql(CARD_REFERENCES, $condition);
+}
+
+/**
+ * 音動機を削除する。戻り値は音動機の名前
+ *   プレイヤーの所持している音動機からも消える（装備しているキャラからも外れる）
+ *   ガチャのピックアップに設定している音動機は消せない（先にピックアップを変える）
+ */
+function admin_delete_engine(PDO $pdo, int $engine_id): string
+{
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT name FROM w_engines WHERE id = ? FOR UPDATE");
+        $stmt->execute([$engine_id]);
+        $name = $stmt->fetchColumn();
+        if ($name === false) {
+            throw new GameException('音動機が見つかりません。');
+        }
+        $stmt = $pdo->prepare("SELECT name FROM banners WHERE pickup_engine_id = ?");
+        $stmt->execute([$engine_id]);
+        if ($banners = $stmt->fetchAll(PDO::FETCH_COLUMN)) {
+            throw new GameException("「{$name}」はガチャのピックアップ（" . implode('・', $banners) . '）に設定しているので削除できません。先にピックアップを変えてください。');
+        }
+        foreach (reference_cleanup_sql(ENGINE_REFERENCES, '= ?') as $sql) {
+            $pdo->prepare($sql)->execute([$engine_id]);
+        }
+        $pdo->prepare("DELETE FROM w_engines WHERE id = ?")->execute([$engine_id]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    return $name;
 }
 
 /**
@@ -449,14 +494,14 @@ const SAMPLE_DATA_FILE = 'sample_data.sql';
 /**
  * 書き出すテーブルと、その順番（外部キーの参照先から先に入れる）
  *   mode: upsert  … INSERT ... ON DUPLICATE KEY UPDATE（今ある行を上書き。消した行はそのまま残る）
- *         sync    … upsert に加えて、書き出した中に無い行を消す（画面から削除できるキャラ・敵と、そのスキル）
+ *         sync    … upsert に加えて、書き出した中に無い行を消す（画面から削除できるキャラ・音動機・敵と、スキル）
  *         replace … いったん全部消してから入れ直す（ステージのウェーブ。主キーが複数の列）
  *   order: 並び順（id が無いテーブルもあるため）
  */
 const REGISTERED_DATA_TABLES = [
     'skills'      => ['label' => 'スキル',             'mode' => 'sync',    'order' => 'id'],
     'cards'       => ['label' => 'キャラ',             'mode' => 'sync',    'order' => 'id'],
-    'w_engines'   => ['label' => '音動機',             'mode' => 'upsert',  'order' => 'id'],
+    'w_engines'   => ['label' => '音動機',             'mode' => 'sync',    'order' => 'id'],
     'banners'     => ['label' => 'ガチャのピックアップ', 'mode' => 'upsert',  'order' => 'id'],
     'enemies'     => ['label' => '敵',                 'mode' => 'sync',    'order' => 'id'],
     'stages'      => ['label' => 'ステージ',           'mode' => 'upsert',  'order' => 'id'],
@@ -499,10 +544,14 @@ function export_registered_data(PDO $pdo): string
     }
     $ids = fn (string $table) => array_map(fn ($r) => (int)$r['id'], $all[$table]);
 
-    // 画面で削除したキャラ・敵を消す（このファイルに無いキャラ・敵）。参照している側から先に消す
+    // 画面で削除したキャラ・音動機・敵を消す（このファイルに無いもの）。参照している側から先に消す
     // スキルは、キャラ・敵を入れたあと（最後）に消す（キャラ・敵が前に使っていたスキルを先に消せないため）
-    $lines[] = '-- 削除したキャラ・敵を消す（このファイルに無いキャラ・敵。所持カード・ガチャのラインナップからも消える）';
+    $lines[] = '-- 削除したキャラ・音動機・敵を消す（このファイルに無いもの。所持カード・所持音動機・ガチャのラインナップからも消える）';
     $lines[] = 'DELETE FROM stage_waves;';
+    foreach (reference_cleanup_sql(ENGINE_REFERENCES, not_in_ids($ids('w_engines'))) as $sql) {
+        $lines[] = $sql . ';';
+    }
+    $lines[] = 'DELETE FROM w_engines WHERE id ' . not_in_ids($ids('w_engines')) . ';';
     foreach (card_reference_cleanup_sql(not_in_ids($ids('cards'))) as $sql) {
         $lines[] = $sql . ';';
     }

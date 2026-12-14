@@ -47,7 +47,8 @@ DockerProject/
 ├── mng/                  # mng コンテナ
 └── sql/                  # DB の初期化（mysql の /docker-entrypoint-initdb.d）
     ├── initialize.sql        # テーブルと初期データ
-    └── registered_data.sql   # 登録画面で登録したキャラ・音動機・敵・ステージなど
+    ├── registered_data.sql   # 登録画面で登録したキャラ・音動機・敵・ステージなど
+    └── sample_data.sql       # テストユーザーの初期カード・対戦相手のチームなど（登録したキャラを使う）
 ```
 
 次のディレクトリは起動時に作られます（Git には含めません）。
@@ -81,7 +82,7 @@ docker compose up -d --build
 docker compose down
 ```
 
-DB のデータも消して作り直す場合は `-v` を付けます。次に起動したとき、`sql/` の `*.sql` がファイル名の順（`initialize.sql` → `registered_data.sql`）に実行されます。
+DB のデータも消して作り直す場合は `-v` を付けます。次に起動したとき、`sql/` の `*.sql` がファイル名の順（`initialize.sql` → `registered_data.sql` → `sample_data.sql`）に実行されます。
 
 ```bash
 docker compose down -v
@@ -99,7 +100,7 @@ docker compose exec mysql mysql -uroot -p soshage_db
 
 登録画面で保存すると `sql/registered_data.sql` に自動で書き出されます。このファイルを commit・push しておくと、クローンや `git pull` をした環境でも、続きから編集できます（詳しくは仕様書の 13章）。
 
-- DB が空のとき（初回起動・`docker compose down -v` の後）: MySQL が `initialize.sql` → `registered_data.sql` の順に実行します
+- DB が空のとき（初回起動・`docker compose down -v` の後）: MySQL が `initialize.sql` → `registered_data.sql` → `sample_data.sql` の順に実行します
 - DB が前からあるとき: web コンテナの起動時に、ファイルが変わっていれば自動で読み込みます
 
 `Dockerfile` を変えたので、この仕組みを入れたあとの最初の1回は `--build` を付けて起動してください。

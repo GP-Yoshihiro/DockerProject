@@ -1,5 +1,5 @@
 -- 登録データ（登録画面・一括登録・一括編集・敵とステージの登録画面で保存した内容）
--- 書き出し日時: 2026-12-08 16:09:36
+-- 書き出し日時: 2026-12-15 08:34:51
 -- このファイルは登録画面の「登録データを書き出す」で作り直されます（手で編集しなくてよい）
 -- DB が空のとき（初回起動・docker compose down -v の後）に、initialize.sql の後で自動で実行されます
 -- ファイルが DB の内容と違うとき（git pull した後など）は、web コンテナの起動時にも自動で読み込みます
@@ -7,8 +7,11 @@
 
 SET NAMES utf8mb4;
 
--- 削除したキャラ・敵を消す（このファイルに無いキャラ・敵。所持カード・ガチャのラインナップからも消える）
+-- 削除したキャラ・音動機・敵を消す（このファイルに無いもの。所持カード・所持音動機・ガチャのラインナップからも消える）
 DELETE FROM stage_waves;
+DELETE FROM user_w_engines WHERE w_engine_id NOT IN (11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61);
+UPDATE banners SET pickup_engine_id = NULL WHERE pickup_engine_id NOT IN (11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61);
+DELETE FROM w_engines WHERE id NOT IN (11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61);
 DELETE FROM user_box_items WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
 DELETE FROM gacha_items WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
 DELETE FROM gacha_histories WHERE card_id NOT IN (11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35);
@@ -80,11 +83,8 @@ INSERT INTO cards (id, name, hp, atk, def, spd, rarity, attribute, role, skill_i
 ('35', '照', '840', '162', '84', '105', '5', 'ice', 'support', '129', NULL, NULL, 'zzz/icon/Zao.png', 'zzz/standing pose/Zao.png', 'standard', '1')
 ON DUPLICATE KEY UPDATE name = VALUES(name), hp = VALUES(hp), atk = VALUES(atk), def = VALUES(def), spd = VALUES(spd), rarity = VALUES(rarity), attribute = VALUES(attribute), role = VALUES(role), skill_id = VALUES(skill_id), image = VALUES(image), cutin_image = VALUES(cutin_image), icon_image = VALUES(icon_image), stand_image = VALUES(stand_image), pool = VALUES(pool), is_active = VALUES(is_active);
 
--- 音動機（w_engines）: 51件
+-- 音動機（w_engines）: 48件
 INSERT INTO w_engines (id, name, rarity, image, base_atk, sub_stat, sub_value, effect_type, effect_attribute, effect_value, signature_card_id, signature_value, pool, is_active) VALUES
-('1', '聖光のタクト', '4', NULL, '48', 'atk', '12', 'atk_pct', NULL, '12', NULL, '30', 'limited', '0'),
-('2', '紅蓮のギア', '4', NULL, '48', 'atk', '12', 'skill_dmg', NULL, '15', NULL, '30', 'standard', '0'),
-('3', '氷雨のオルゴール', '4', NULL, '45', 'hp', '12', 'heal', NULL, '15', NULL, '30', 'standard', '0'),
 ('11', 'エーテル増幅器', '2', 'zzz/sound engine/A01.png', '40', 'atk', '10', 'attr_dmg', 'ether', '15', NULL, '0', 'standard', '1'),
 ('12', '炎熱増幅器', '2', 'zzz/sound engine/A02.png', '40', 'atk', '10', 'attr_dmg', 'fire', '15', NULL, '0', 'standard', '1'),
 ('13', '氷結増幅器', '2', 'zzz/sound engine/A03.png', '40', 'atk', '10', 'attr_dmg', 'ice', '15', NULL, '0', 'standard', '1'),
