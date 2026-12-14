@@ -14,5 +14,7 @@ RUN sed -i 's/\r$//' /etc/cron.d/battle-cron \
   && chmod 0644 /etc/cron.d/battle-cron \
   && touch /var/log/cron.log
 
+# 起動時に、sql/registered_data.sql（登録データ）が DB と違えば読み込む（git pull・クローンの後でも続きから編集できるように）
+#   MySQL の起動を待つので、バックグラウンドで実行する。結果は docker compose logs web で確認できる
 # cron（バックグラウンド）を起動してから、Apache をいつもどおり起動する
-CMD ["sh", "-c", "cron && exec apache2-foreground"]
+CMD ["sh", "-c", "php /var/www/html/batch/import_registered_data.php --wait & cron && exec apache2-foreground"]
