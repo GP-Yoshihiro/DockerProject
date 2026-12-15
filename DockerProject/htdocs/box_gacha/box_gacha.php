@@ -31,6 +31,7 @@ $total = array_sum(array_column($box, 'initial'));
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/game.css">
     <link rel="stylesheet" href="/css/card.css">
+    <?php render_theme_head(); ?>
 </head>
 <body>
     <?php render_game_header($pdo, $user_id); ?>

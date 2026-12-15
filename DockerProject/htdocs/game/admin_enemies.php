@@ -85,7 +85,7 @@ function attribute_options(?string $selected, string $none_label = 'なし'): vo
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head('敵・ステージの登録'); ?>
+    <?php render_game_head('敵・ステージの登録', false); ?>
 </head>
 <body>
     <?php render_game_header($pdo, $user_id); ?>

@@ -74,6 +74,38 @@ function card_icon_url(array $card): string
 }
 
 /**
+ * 立ち絵の表示範囲（画像の幅・高さに対する割合で [左, 上, 幅, 高さ]）
+ * 立ち絵は js/stand_cutout.js が背景を切り抜いたあと、この範囲だけを使って、キャラが枠の高さいっぱいに写るようにする。
+ * ここに無い画像も、横に広すぎる（羽・武器を大きく広げている）ときは、体のあたりを中心に縦長の範囲へ自動で切り詰める。
+ * 自動ではうまくいかない画像だけ、ここで範囲を決める（キーは cards.stand_image と同じパス）
+ */
+const STAND_FRAMES = [
+    // 羽を左右に大きく広げていて、そのままだと本人が小さくなる
+    'zzz/standing pose/Lemière.png' => [0.33, 0, 0.48, 1],
+];
+
+/**
+ * 立ち絵の <img> に付ける表示範囲の属性（STAND_FRAMES にある画像だけ。ほかは空文字）
+ */
+function stand_frame_attr(?string $url): string
+{
+    $frame = stand_frame($url);
+    return $frame === null ? '' : ' data-frame="' . $frame . '"';
+}
+
+/**
+ * 立ち絵の表示範囲を "左,上,幅,高さ" の文字列で（STAND_FRAMES に無ければ null）
+ */
+function stand_frame(?string $url): ?string
+{
+    if ($url === null || $url === '') {
+        return null;
+    }
+    $path = preg_replace('#^/images/#', '', rawurldecode((string)parse_url($url, PHP_URL_PATH)));
+    return isset(STAND_FRAMES[$path]) ? implode(',', STAND_FRAMES[$path]) : null;
+}
+
+/**
  * キャラの立ち絵（大きい画像）。無ければ旧カード画像 → アイコン → 代わりの画像
  */
 function card_stand_url(array $card): string
@@ -140,10 +172,27 @@ function render_card_results(array $results): void
     }
     unset($item);
     ?>
+    <?php
+    // 今回の結果のまとめ（レア度ごとの枚数・NEW・凸・メダル）
+    $tier_of = fn (int $r) => $r >= 4 ? 's' : ($r >= 2 ? 'a' : 'b');
+    $tiers = ['s' => 0, 'a' => 0, 'b' => 0];
+    $grants = ['new' => 0, 'limit_break' => 0, 'medal' => 0];
+    $medals = 0;
+    foreach ($results as $item) {
+        $tiers[$tier_of((int)$item['rarity'])]++;
+        $g = $item['grant'] ?? null;
+        if ($g !== null && isset($grants[$g['type']])) {
+            $grants[$g['type']]++;
+            $medals += (int)($g['medals'] ?? 0);
+        }
+    }
+    $has_grants = array_sum($grants) > 0;
+    $max_tier = $tier_of($max);
+    ?>
     <div class="card-grid<?= count($results) === 1 ? ' single' : '' ?>" data-max-rarity="<?= $max ?>">
         <?php foreach ($results as $i => $item): ?>
             <?php $rarity = (int)$item['rarity']; ?>
-            <figure class="card rarity-<?= $rarity ?>" data-rarity="<?= $rarity ?>" data-card-id="<?= htmlspecialchars($item['card_id'] ?? '') ?>" style="--i: <?= $i ?>">
+            <figure class="card rarity-<?= $rarity ?> tier-<?= $tier_of($rarity) ?>" data-rarity="<?= $rarity ?>" data-card-id="<?= htmlspecialchars($item['card_id'] ?? '') ?>" style="--i: <?= $i ?>">
                 <div class="card-flip">
                     <div class="card-face card-front">
                         <img src="<?= htmlspecialchars($item['image_url'] ?? card_icon_url($item)) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
@@ -174,16 +223,37 @@ function render_card_results(array $results): void
             </figure>
         <?php endforeach; ?>
     </div>
-    <p class="result-summary">
-        最高レア: <span class="rarity-badge rarity-<?= $max ?>"><?= rarity_label($max) ?></span>
-        <?= str_repeat('★', $max) ?>
-    </p>
+    <button type="button" class="reveal-skip">すべてめくる</button>
 
-    <div class="summon" data-rarity="<?= $max ?>">
-        <div class="summon-stage">
+    <section class="pull-summary tier-<?= $max_tier ?>" aria-label="今回の結果">
+        <p class="ps-best">
+            <span class="ps-label">最高レア</span>
+            <span class="rarity-badge rarity-<?= $max ?>"><?= rarity_label($max) ?></span>
+            <span class="ps-stars" aria-hidden="true"><?= str_repeat('★', $max) ?></span>
+        </p>
+        <ul class="ps-tiers">
+            <?php foreach (['s' => 'S級', 'a' => 'A級', 'b' => 'B級'] as $t => $label): ?>
+                <li class="ps-tier-<?= $t ?><?= $tiers[$t] === 0 ? ' is-zero' : '' ?>"><span><?= $label ?></span><strong><?= $tiers[$t] ?></strong></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php if ($has_grants): ?>
+            <ul class="ps-grants">
+                <li class="grant-new"><span>NEW</span><strong><?= $grants['new'] ?></strong></li>
+                <li class="grant-limit_break"><span>凸</span><strong><?= $grants['limit_break'] ?></strong></li>
+                <li class="grant-medal"><span>メダル</span><strong>+<?= $medals ?></strong></li>
+            </ul>
+        <?php endif; ?>
+    </section>
+
+    <div class="summon" data-rarity="<?= $max ?>" data-tier="<?= $max_tier ?>">
+        <div class="summon-stage" role="button" tabindex="0">
+            <div class="summon-hud" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="summon-rays" aria-hidden="true"></div>
+            <div class="summon-motes" aria-hidden="true"></div>
             <div class="summon-orb"></div>
             <p class="summon-text">タップして開封</p>
         </div>
+        <p class="summon-count" aria-hidden="true">SIGNAL ×<?= count($results) ?></p>
         <button type="button" class="summon-skip">スキップ</button>
     </div>
     <?php if ($cutin !== null): ?>

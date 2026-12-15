@@ -67,6 +67,7 @@ function card_battle_units(array $cards, string $prefix, string $side): array
         $units[] = make_battle_unit("{$prefix}{$i}", $side, [
             'name'        => $c['name'],
             'image'       => $c['icon_url'],
+            'cutin'       => $c['stand_url'],
             'hp'          => $c['stats']['hp'],
             'atk'         => $c['stats']['atk'],
             'def'         => $c['stats']['def'],

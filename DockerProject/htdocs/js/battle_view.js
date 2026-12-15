@@ -4,6 +4,14 @@
 //   units:  登場するユニット（味方・敵。敵は wave 番号つき）
 //   events: { t: 'wave' | 'turn' | 'action' | 'expire' | 'end', ... } の配列
 // 勝敗・報酬はサーバで決まっているので、ここでは見せ方だけを担当する
+//
+// 演出の流れ
+//   開始の文字（作戦開始 / 対戦開始）→ ターンごとに行動
+//     スキル: 帯のカットイン（立ち絵とスキル名）→ 踏み込み → 斬撃・ダメージ数字・HP バーの減り
+//     弱点: 数字が大きく金色になり、画面が揺れる
+//     撃破: 「撃破」のスタンプを押して、ユニットが沈む
+//   ウェーブ: 帯の文字 → 敵が入れ替わる
+//   決着: 大きな文字（★の数も）→ 結果パネルの報酬が1つずつ出る
 (function () {
     'use strict';
 
@@ -14,6 +22,7 @@
     const log = JSON.parse(dataEl.textContent);
 
     const el = {
+        battle: document.getElementById('battle'),
         allies: document.getElementById('battle-allies'),
         enemies: document.getElementById('battle-enemies'),
         banner: document.getElementById('battle-banner'),
@@ -22,6 +31,8 @@
         log: document.getElementById('battle-log'),
         result: document.getElementById('battle-result'),
         skip: document.getElementById('battle-skip'),
+        cutin: document.getElementById('battle-cutin'),
+        splash: document.getElementById('battle-splash'),
     };
 
     const ATTR = { ether: 'エーテル', fire: '炎', ice: '氷', physical: '物理', electric: '電気' };
@@ -31,15 +42,24 @@
         def_down: { short: '防↓', name: '防御ダウン' },
         taunt: { short: '挑発', name: '挑発' },
     };
+    const RESULT_LABEL = { win: '勝利', lose: '敗北', draw: '引き分け' };
     const waves = Math.max(1, ...log.units.filter(u => u.wave).map(u => u.wave));
 
     // 再生中の状態
     const units = {};      // uid => { data, hp, node, status: {} }
-    let speed = 1;
+    const SPEED_KEY = 'battleSpeed';
+    let speed = Number(localStorage.getItem(SPEED_KEY)) || 1;
     let skipping = false;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const sleep = ms => (skipping ? Promise.resolve() : new Promise(r => setTimeout(r, ms / speed)));
+
+    // クラスを付け直して CSS アニメーションを最初からやり直す
+    function replay(node, className) {
+        node.classList.remove(className);
+        void node.offsetWidth;
+        node.classList.add(className);
+    }
 
     // ---- ユニットの表示 ----
 
@@ -48,21 +68,29 @@
         node.className = `unit unit-${u.side}`;
         node.dataset.uid = u.uid;
 
+        const portrait = document.createElement('div');
+        portrait.className = 'unit-portrait';
         const img = document.createElement('img');
         img.src = u.image;
         img.alt = '';
-        node.appendChild(img);
+        portrait.appendChild(img);
+        if (u.attribute) {
+            portrait.appendChild(tag(`unit-attr attr-badge attr-${u.attribute}`, ATTR[u.attribute]));
+        }
+        node.appendChild(portrait);
 
         const name = document.createElement('div');
         name.className = 'unit-name';
-        name.textContent = u.name + (u.level ? ` Lv${u.level}` : '');
+        name.textContent = u.name;
+        if (u.level) {
+            const lv = document.createElement('small');
+            lv.textContent = ` Lv${u.level}`;
+            name.appendChild(lv);
+        }
         node.appendChild(name);
 
         const tags = document.createElement('div');
         tags.className = 'unit-tags';
-        if (u.attribute) {
-            tags.appendChild(tag(`attr-badge attr-${u.attribute}`, ATTR[u.attribute]));
-        }
         if (u.role) {
             tags.appendChild(tag('role-badge', ROLE[u.role]));
         }
@@ -74,9 +102,10 @@
         }
         node.appendChild(tags);
 
+        // HP バー: 後ろの白いバー（trail）が少し遅れて減るので、どれだけ削れたかが見える
         const bar = document.createElement('div');
         bar.className = 'hp-bar';
-        bar.innerHTML = '<span></span>';
+        bar.innerHTML = '<i class="hp-trail"></i><span class="hp-fill"></span>';
         node.appendChild(bar);
 
         const hp = document.createElement('div');
@@ -100,11 +129,13 @@
     function render(uid) {
         const u = units[uid];
         const ratio = Math.max(0, u.hp / u.data.max_hp);
-        const bar = u.node.querySelector('.hp-bar span');
-        bar.style.width = `${ratio * 100}%`;
-        bar.className = ratio < 0.25 ? 'low' : ratio < 0.5 ? 'mid' : '';
+        const fill = u.node.querySelector('.hp-fill');
+        fill.style.width = `${ratio * 100}%`;
+        fill.className = `hp-fill${ratio < 0.25 ? ' low' : ratio < 0.5 ? ' mid' : ''}`;
+        u.node.querySelector('.hp-trail').style.width = `${ratio * 100}%`;
         u.node.querySelector('.hp-text').textContent = `${u.hp} / ${u.data.max_hp}`;
         u.node.classList.toggle('down', u.hp <= 0);
+        u.node.classList.toggle('pinch', u.hp > 0 && ratio < 0.25);
 
         const st = u.node.querySelector('.unit-status');
         st.textContent = '';
@@ -118,6 +149,9 @@
         for (const u of log.units.filter(u => u.side === 'enemy' && (u.wave ?? 1) === n)) {
             el.enemies.appendChild(units[u.uid].node);
             render(u.uid);
+            if (!skipping && !reducedMotion) {
+                replay(units[u.uid].node, 'enter');
+            }
         }
         el.wave.textContent = waves > 1 ? `WAVE ${n} / ${waves}` : '';
     }
@@ -158,15 +192,38 @@
 
     // ---- 演出 ----
 
-    function popup(uid, text, className) {
+    // ユニットの上に一時的な要素（数字・斬撃・きらめき）を出す
+    function spawn(uid, className, text = '', life = 1100) {
         if (skipping) {
-            return;
+            return null;
         }
         const p = document.createElement('span');
-        p.className = `popup ${className}`;
+        p.className = className;
         p.textContent = text;
         units[uid].node.appendChild(p);
-        setTimeout(() => p.remove(), 1200 / speed);
+        setTimeout(() => p.remove(), life / speed);
+        return p;
+    }
+
+    async function showSplash(sub, main, className, hold = 900) {
+        if (skipping || reducedMotion) {
+            return;
+        }
+        el.splash.querySelector('.splash-sub').textContent = sub;
+        el.splash.querySelector('.splash-main').textContent = main;
+        el.splash.className = `battle-splash show ${className}`;
+        await sleep(hold);
+        el.splash.className = 'battle-splash';
+    }
+
+    async function showCutin(actor, skill) {
+        const side = actor.data.side;
+        el.cutin.querySelector('img').src = actor.data.cutin || actor.data.image;
+        el.cutin.querySelector('.skill-cutin-name').textContent = actor.data.name;
+        el.cutin.querySelector('.skill-cutin-skill').textContent = skill;
+        el.cutin.className = `skill-cutin show side-${side}${actor.data.cutin ? ' has-stand' : ''}`;
+        await sleep(820);
+        el.cutin.className = 'skill-cutin';
     }
 
     async function playAction(ev) {
@@ -178,14 +235,19 @@
             if (isSkill) {
                 el.banner.textContent = `${actor.data.name}『${ev.skill}』`;
                 el.banner.className = `battle-banner show side-${actor.data.side}`;
-                await sleep(500);
+                if (!reducedMotion) {
+                    await showCutin(actor, ev.skill);
+                } else {
+                    await sleep(500);
+                }
             }
             if (!reducedMotion) {
                 actor.node.classList.add('acting');
             }
-            await sleep(250);
+            await sleep(isSkill ? 220 : 260);
         }
 
+        let quake = false;
         for (const r of ev.results) {
             const t = units[r.target];
             if (r.type === 'damage') {
@@ -193,24 +255,45 @@
                 if (r.ko) {
                     t.status = {};
                 }
-                popup(r.target, `-${r.amount}${r.eff === 'weak' ? ' WEAK!' : r.eff === 'resist' ? ' RESIST' : ''}`, `damage eff-${r.eff ?? 'none'}`);
+                const eff = r.eff ?? 'none';
+                const num = spawn(r.target, `popup damage eff-${eff}${isSkill ? ' skill' : ''}`, String(r.amount));
+                if (num && eff !== 'none') {
+                    num.dataset.tag = eff === 'weak' ? '弱点' : '耐性';
+                }
                 if (!skipping && !reducedMotion) {
-                    t.node.classList.remove('hit');
-                    void t.node.offsetWidth; // アニメーションをやり直す
-                    t.node.classList.add('hit');
+                    spawn(r.target, `slash${isSkill ? ' big' : ''}`, '', 500)?.style.setProperty('--rot', `${Math.round(Math.random() * 60 - 30)}deg`);
+                    replay(t.node, 'hit');
+                    if (eff === 'weak' || (isSkill && r.ko)) {
+                        quake = true;
+                    }
+                }
+                if (r.ko) {
+                    spawn(r.target, 'ko-stamp', t.data.side === 'ally' ? '戦闘不能' : '撃破', 1500);
                 }
             } else if (r.type === 'heal') {
                 t.hp = r.hp;
-                popup(r.target, `+${r.amount}`, 'heal');
+                spawn(r.target, 'popup heal', `+${r.amount}`);
+                if (!skipping && !reducedMotion) {
+                    replay(t.node, 'healed');
+                    for (let i = 0; i < 6; i++) {
+                        spawn(r.target, 'mote', '', 900)?.style.setProperty('--x', `${Math.round(Math.random() * 80 - 40)}px`);
+                    }
+                }
             } else if (r.type === 'status') {
                 t.status[r.status] = { value: r.value, turns: r.turns };
-                popup(r.target, STATUS[r.status].short, 'buff');
+                spawn(r.target, `popup buff buff-${r.status}`, STATUS[r.status].name);
+                if (!skipping && !reducedMotion) {
+                    replay(t.node, `aura-${r.status === 'def_down' ? 'down' : 'up'}`);
+                }
             }
             render(r.target);
             addLog(`　${describeResult(ev.actor, r)}`, r.ko ? 'log-ko' : '');
         }
+        if (quake) {
+            replay(el.battle, 'quake');
+        }
 
-        await sleep(450);
+        await sleep(isSkill ? 620 : 480);
         actor.node.classList.remove('acting');
         el.banner.className = 'battle-banner';
     }
@@ -225,17 +308,17 @@
     }
 
     async function play() {
+        if (log.mode === 'pvp') {
+            await showSplash(log.title, '対戦開始', 'start', 1200);
+        } else {
+            await showSplash(waves > 1 ? `全 ${waves} ウェーブ` : log.title, '作戦開始', 'start', 1200);
+        }
         for (const ev of log.events) {
             switch (ev.t) {
                 case 'wave':
                     if (ev.wave > 1) {
                         addLog(`— WAVE ${ev.wave} —`, 'log-wave');
-                        if (!skipping) {
-                            el.banner.textContent = `WAVE ${ev.wave}`;
-                            el.banner.className = 'battle-banner show side-wave';
-                            await sleep(600);
-                            el.banner.className = 'battle-banner';
-                        }
+                        await showSplash(ev.wave === waves ? '最終ウェーブ' : '次のウェーブ', `WAVE ${ev.wave}`, 'wave', 900);
                     }
                     showWave(ev.wave);
                     break;
@@ -245,6 +328,9 @@
                         Object.keys(units).forEach(render);
                     }
                     el.turn.textContent = `ターン ${ev.turn}`;
+                    if (!skipping && !reducedMotion) {
+                        replay(el.turn, 'tick');
+                    }
                     addLog(`ターン ${ev.turn}`, 'log-turn');
                     break;
                 case 'action':
@@ -256,20 +342,37 @@
                     addLog(`　${nameOf(ev.target)} の${STATUS[ev.status].name}が切れた`, 'log-muted');
                     break;
                 case 'end':
-                    finish(ev.result);
+                    await finish(ev.result);
                     break;
             }
         }
     }
 
-    function finish(result) {
-        const label = { win: '勝利！', lose: '敗北…', draw: '引き分け' }[result];
-        addLog(label, `log-end result-${result}`);
-        el.banner.textContent = label;
-        el.banner.className = `battle-banner show end result-${result}`;
-        el.result.classList.add('show');
+    async function finish(result) {
+        const label = RESULT_LABEL[result];
+        addLog(`${label}！`, `log-end result-${result}`);
+        el.banner.className = 'battle-banner';
+        el.cutin.className = 'skill-cutin';
         el.skip.disabled = true;
         document.querySelectorAll('.battle-controls .speed').forEach(b => (b.disabled = true));
+        el.battle.classList.add('ended', `ended-${result}`);
+
+        // 決着の文字はスキップしたときも出す（何が起きたか分かるように）
+        skipping = false;
+        const stars = Number(el.battle.dataset.stars) || 0;
+        const sub = log.mode === 'stage' && result === 'win' ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : `${log.turns}ターン`;
+        if (!reducedMotion) {
+            el.splash.querySelector('.splash-sub').textContent = sub;
+            el.splash.querySelector('.splash-main').textContent = label;
+            el.splash.className = `battle-splash show end result-${result}`;
+            await sleep(1300);
+        }
+        el.result.classList.add('show');
+        // 結果パネルが画面の下にあるときは、見える位置までスクロール
+        const rect = el.result.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.75) {
+            el.result.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+        }
     }
 
     // ---- 初期化 ----
@@ -282,14 +385,26 @@
         render(u.uid);
     }
 
-    document.querySelectorAll('.battle-controls .speed').forEach(btn => {
+    const speedButtons = document.querySelectorAll('.battle-controls .speed');
+    function setSpeed(value) {
+        speed = value;
+        speedButtons.forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === value));
+        el.battle.style.setProperty('--speed', String(value));
+    }
+    if (![...speedButtons].some(b => Number(b.dataset.speed) === speed)) {
+        speed = 1;
+    }
+    setSpeed(speed);
+    speedButtons.forEach(btn => {
         btn.addEventListener('click', () => {
-            speed = Number(btn.dataset.speed);
-            document.querySelectorAll('.battle-controls .speed').forEach(b => b.classList.toggle('active', b === btn));
+            setSpeed(Number(btn.dataset.speed));
+            localStorage.setItem(SPEED_KEY, String(speed));
         });
     });
     el.skip.addEventListener('click', () => {
         skipping = true;
+        el.cutin.className = 'skill-cutin';
+        el.splash.className = 'battle-splash';
     });
 
     // 「視差効果を減らす」設定の人には演出をせず、すぐに結果を出す

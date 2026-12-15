@@ -1,9 +1,11 @@
 // ガチャ結果の演出
-//   1. 「タップして開封」の光の玉を表示
-//   2. タップすると、今回の最高レアの色で光が強くなって弾ける（UR は虹色）
-//   3. カードを1枚ずつめくる。SSR 以上はキラキラ、UR は画面が光る
+//   1. 「タップして開封」の信号の玉を表示
+//   2. タップすると玉に力がたまり、今回の最高レアに合わせて色が上がっていく
+//      （青 → A級以上なら紫 → S級なら金。S級は光の筋と画面の揺れつき）。最後に弾ける
+//   3. 裏向きのカードが配られ、1枚ずつめくれる。A級以上はめくる前に光り、S級は光の柱と衝撃波
 //   4. 特殊演出（カットイン）が設定されたカードの番が来たら、そのカードがめくれる直前に
 //      「カードが震えて光る（ため）→ 足元 → フラッシュ → 顔 → フラッシュ → 立ち絵全体」を流す
+//   5. 全部めくれたら、今回の結果のまとめ（レア度ごとの枚数・NEW・凸・メダル）を出す
 // JavaScript が無い／動きを減らす設定のときは html に js クラスが付かないので、結果はそのまま表示される
 (() => {
     const grid = document.querySelector('.card-grid');
@@ -13,9 +15,16 @@
     const summon = document.querySelector('.summon');
     const flash = document.querySelector('.flash');
     const cutin = document.querySelector('.cutin');
+    const revealSkip = document.querySelector('.reveal-skip');
     const maxRarity = Number(grid.dataset.maxRarity || 1);
+    const tierOf = (r) => (r >= 4 ? 2 : r >= 2 ? 1 : 0); // 0: B / 1: A / 2: S
+    const maxTier = tierOf(maxRarity);
 
-    const FLIP_INTERVAL = 220; // カードをめくる間隔（ミリ秒）
+    // めくる前の「ため」と、めくった後に次のカードまであける時間（ミリ秒）。B / A / S の順
+    const PRE_FLIP = [0, 280, 700];
+    const AFTER_FLIP = [170, 340, 760];
+    const DEAL_STEP = 45;      // カードを配る間隔
+    const DEAL_TIME = 380;     // 1枚が配られるのにかかる時間
     const CHARGE_TIME = 900;   // カットイン前に、カードが震えて光る「ため」の時間
     // カットインの段階と、それぞれを見せる時間（ミリ秒）
     const CUTIN_STAGES = [
@@ -32,32 +41,53 @@
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
     const overlayOpen = () => !summon.classList.contains('closed');
 
-    const sparkle = (card) => {
-        for (let i = 0; i < 10; i++) {
+    // アニメーション用のクラスを付け直して、最初から再生する
+    const replay = (el, cls) => {
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+    };
+    const doFlash = (kind = '') => {
+        flash.className = 'flash';
+        void flash.offsetWidth; // アニメーションを最初からやり直すため
+        flash.className = `flash on ${kind}`.trim();
+    };
+    const quake = (strong = false) => replay(document.body, strong ? 'quake-strong' : 'quake');
+
+    const sparkle = (card, count = 10, spread = 60) => {
+        const box = card.querySelector('.card-flip');
+        for (let i = 0; i < count; i++) {
             const s = document.createElement('span');
             s.className = 'sparkle';
-            const angle = (Math.PI * 2 * i) / 10;
-            const dist = 60 + Math.random() * 30;
+            const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+            const dist = spread + Math.random() * 40;
             s.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
             s.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
-            card.querySelector('.card-flip').appendChild(s);
+            box.appendChild(s);
             setTimeout(() => s.remove(), 900);
         }
     };
+    // S級: カードのまわりに広がる光の輪
+    const shockwave = (card) => {
+        const ring = document.createElement('span');
+        ring.className = 'shock-ring';
+        card.querySelector('.card-flip').appendChild(ring);
+        setTimeout(() => ring.remove(), 800);
+    };
 
     const flipCard = (card, withEffects) => {
+        card.classList.remove('glint');
         if (card.classList.contains('revealed')) return;
         card.classList.add('revealed');
         if (!withEffects) return;
         const rarity = Number(card.dataset.rarity);
-        if (rarity >= 4) sparkle(card);
-        if (rarity >= 5) doFlash();
-    };
-
-    const doFlash = () => {
-        flash.classList.remove('on');
-        void flash.offsetWidth; // アニメーションを最初からやり直すため
-        flash.classList.add('on');
+        const tier = tierOf(rarity);
+        if (tier >= 1) sparkle(card, tier === 2 ? 16 : 8, tier === 2 ? 70 : 50);
+        if (tier === 2) {
+            shockwave(card);
+            doFlash(rarity >= 5 ? '' : 'gold');
+            quake(rarity >= 5);
+        }
     };
 
     const hideCutin = () => {
@@ -115,14 +145,15 @@
         later(() => { if (!waited) { waited = true; next(); } }, 1500);
     };
 
-    // カードを前から1枚ずつめくる。カットインのカードの番が来たら、ため → カットイン → めくる
+    // カードを前から1枚ずつめくる。A級以上はめくる前に光る。カットインのカードは、ため → カットイン → めくる
     const flipFrom = (i) => {
         if (finished) return;
         if (i >= cards.length) {
-            later(finish, 600);
+            later(finish, 500);
             return;
         }
         const card = cards[i];
+        const tier = tierOf(Number(card.dataset.rarity));
         if (i === cutinIndex) {
             card.classList.add('charging');
             later(() => {
@@ -134,8 +165,11 @@
             }, CHARGE_TIME);
             return;
         }
-        flipCard(card, true);
-        later(() => flipFrom(i + 1), FLIP_INTERVAL);
+        if (PRE_FLIP[tier] > 0) card.classList.add('glint');
+        later(() => {
+            flipCard(card, true);
+            later(() => flipFrom(i + 1), AFTER_FLIP[tier]);
+        }, PRE_FLIP[tier]);
     };
 
     // 演出を飛ばして全部表示する
@@ -145,32 +179,82 @@
         timers.forEach(clearTimeout);
         summon.classList.add('closed');
         hideCutin();
+        grid.classList.remove('dealing');
         cards.forEach((card) => {
-            card.classList.remove('charging');
+            card.classList.remove('charging', 'glint');
             flipCard(card, false);
         });
         document.body.classList.add('reveal-done');
     };
 
+    // 玉に集まってくる光の粒
+    const spawnMotes = () => {
+        const box = summon.querySelector('.summon-motes');
+        for (let i = 0; i < 28; i++) {
+            const m = document.createElement('i');
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 180 + Math.random() * 220;
+            m.style.setProperty('--x', `${Math.cos(angle) * dist}px`);
+            m.style.setProperty('--y', `${Math.sin(angle) * dist}px`);
+            m.style.animationDelay = `${Math.random() * 900}ms`;
+            box.appendChild(m);
+        }
+    };
+
+    const setText = (text) => {
+        const el = summon.querySelector('.summon-text');
+        el.textContent = text;
+        replay(el, 'say');
+    };
+
     const open = () => {
         if (summon.classList.contains('opening')) return;
         summon.classList.add('opening');
-        summon.querySelector('.summon-text').textContent =
-            maxRarity >= 5 ? '……！？' : maxRarity >= 4 ? 'これは……！' : '';
+        setText('解析中……');
+        spawnMotes();
 
-        // 光が弾けたら、カードを順番にめくる
-        const burst = maxRarity >= 5 ? 1700 : 1200;
+        // 最高レアに合わせて、玉の色が段階的に上がっていく
+        let t = 700;
+        if (maxTier >= 1) {
+            later(() => {
+                summon.classList.add('lv-a');
+                setText('反応あり……！');
+                doFlash('soft');
+            }, t);
+            t += 650;
+        }
+        if (maxTier >= 2) {
+            later(() => {
+                summon.classList.add('lv-s');
+                setText(maxRarity >= 5 ? '超高エネルギー反応！？' : '高エネルギー反応！');
+                doFlash('gold');
+                quake(maxRarity >= 5);
+            }, t);
+            t += 850;
+        }
+        // 弾けて、カードを配る
+        later(() => {
+            summon.classList.add('burst');
+            doFlash(maxTier >= 2 ? '' : 'soft');
+        }, t);
         later(() => {
             summon.classList.add('closed');
-            later(() => flipFrom(0), 250);
-        }, burst);
+            grid.classList.add('dealing');
+            later(() => {
+                grid.classList.remove('dealing');
+                flipFrom(0);
+            }, DEAL_STEP * cards.length + DEAL_TIME);
+        }, t + 380);
     };
 
-    summon.querySelector('.summon-stage').addEventListener('click', open);
+    const stage = summon.querySelector('.summon-stage');
+    stage.addEventListener('click', open);
+    stage.setAttribute('aria-label', 'タップして開封');
     summon.querySelector('.summon-skip').addEventListener('click', (e) => {
         e.stopPropagation();
         finish();
     });
+    if (revealSkip) revealSkip.addEventListener('click', finish);
     // めくっている途中でカードをクリックしたら、残りを一気にめくる
     grid.addEventListener('click', () => {
         if (!finished && !overlayOpen() && !(cutin && cutin.classList.contains('show'))) finish();
@@ -182,4 +266,5 @@
             open();
         }
     });
+    stage.focus({ preventScroll: true });
 })();

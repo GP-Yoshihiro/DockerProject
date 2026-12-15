@@ -213,3 +213,25 @@ function equip_engine(PDO $pdo, int $user_id, int $user_engine_id, ?int $user_ca
         throw $e;
     }
 }
+
+/**
+ * 残りの進化に必要な素材（所持しているキャラ・音動機を全部最終進化させるまで）
+ * 戻り値: [item_id => 必要な数]（各属性の結晶・チューニングコア・ゴールド）
+ */
+function evolution_material_needs(array $cards, array $engines): array
+{
+    $need = array_fill_keys(array_values(CRYSTAL_ITEM_IDS), 0) + [ITEM_GOLD => 0, ITEM_ENGINE_CORE => 0];
+    foreach ($cards as $c) {
+        for ($e = (int)$c['evolution'] + 1; $e <= MAX_EVOLUTION; $e++) {
+            $need[CRYSTAL_ITEM_IDS[$c['attribute']]] += EVOLUTION_COSTS[$e]['crystal'];
+            $need[ITEM_GOLD] += EVOLUTION_COSTS[$e]['gold'];
+        }
+    }
+    foreach ($engines as $w) {
+        for ($e = (int)$w['evolution'] + 1; $e <= MAX_EVOLUTION; $e++) {
+            $need[ITEM_ENGINE_CORE] += ENGINE_EVOLUTION_CORES[$e];
+            $need[ITEM_GOLD] += EVOLUTION_COSTS[$e]['gold'];
+        }
+    }
+    return $need;
+}

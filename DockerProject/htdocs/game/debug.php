@@ -33,7 +33,7 @@ $presets = [
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head('デバッグ'); ?>
+    <?php render_game_head('デバッグ', false); ?>
 </head>
 <body>
     <?php render_game_header($pdo, $user_id); ?>
