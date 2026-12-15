@@ -1375,3 +1375,61 @@ a.dex-card:hover .dex-art img { transform: scale(1.05); }
 @media (prefers-reduced-motion: reduce) {
     .dex-card, .dex-art img, .dex-art img.cut { transition: none; animation: none; }
 }
+
+/* =====================================================================
+   音動機一覧: 上に音動機の画像、下に効果。色はレア度で決める
+   ===================================================================== */
+.dex-note { margin: -4px 0 14px; font-size: 0.85rem; }
+.chip-tier::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--dot); transform: rotate(45deg); vertical-align: 1px; }
+.tier-dot-s { --dot: #ffb340; }
+.tier-dot-a { --dot: #a070ff; }
+.tier-dot-b { --dot: #4a8cff; }
+
+.engine-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.engine-card { display: flex; flex-direction: column; aspect-ratio: auto; }
+.engine-card.tier-s { --attr: #ffb340; }
+.engine-card.tier-a { --attr: #a070ff; }
+.engine-card.tier-b { --attr: #4a8cff; }
+.engine-card.tier-s:not(.not-owned) { box-shadow: 0 0 20px -6px rgba(255, 179, 64, 0.7); }
+.engine-card.maxed { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px -4px rgba(255, 207, 64, 0.8); }
+.engine-card-art { position: relative; display: grid; place-items: center; aspect-ratio: 1 / 0.82; overflow: hidden; }
+/* 画像のうしろで回る光の筋 */
+.engine-card-art::before {
+    content: "";
+    position: absolute;
+    width: 150%;
+    aspect-ratio: 1;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--attr) 18%, transparent) 0 8deg, transparent 8deg 24deg);
+    -webkit-mask: radial-gradient(circle, #000 15%, transparent 60%);
+    mask: radial-gradient(circle, #000 15%, transparent 60%);
+    animation: hud-ring 40s linear infinite;
+}
+.engine-card-art img {
+    position: relative;
+    width: 66%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 14px;
+    filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+    transition: transform 0.3s;
+}
+a.engine-card:hover .engine-card-art img { transform: translateY(-4px) rotate(-4deg) scale(1.06); }
+.engine-card.not-owned .engine-card-art img { filter: grayscale(1) brightness(0.4); }
+.engine-card .dex-info { position: static; flex: 1; gap: 5px; padding: 0 12px 12px; background: none; }
+.engine-card .dex-name { white-space: normal; line-height: 1.3; }
+.engine-card-effect { font-size: 0.78rem; line-height: 1.45; color: var(--muted); }
+.engine-card-kind { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--attr) 30%, rgba(0, 0, 0, 0.4)); color: var(--text); font-size: 0.68rem; font-weight: bold; }
+.engine-card-sig { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; color: #ffb64d; font-size: 0.75rem; font-weight: bold; }
+.engine-card-sig img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px #ffb64d; }
+.engine-card.not-owned .engine-card-sig img { filter: grayscale(1); }
+.engine-owner-icon { top: 8px; right: 8px; width: 36px; height: 36px; }
+.engine-card .dex-top { right: 52px; justify-content: flex-start; }
+.engine-card:not(:has(.engine-owner-icon)) .dex-top { right: 8px; justify-content: space-between; }
+
+@media (max-width: 560px) {
+    .engine-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .engine-card-effect { font-size: 0.72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .engine-card-art::before, .engine-card-art img { animation: none; transition: none; }
+}

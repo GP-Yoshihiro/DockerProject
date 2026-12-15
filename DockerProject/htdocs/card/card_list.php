@@ -1,6 +1,6 @@
 <?php
 // 所持キャラ一覧（図鑑）: 立ち絵のカードで並べる。持っていないキャラも暗く表示する
-// 属性・タイプで絞り込み、レア度・戦力・レベル・名前で並べ替え（js/card_list.js。JavaScript が無いときは全部をレア度順に表示）
+// 属性・タイプで絞り込み、レア度・戦力・レベル・名前で並べ替え（js/dex.js。JavaScript が無いときは全部をレア度順に表示）
 require_once __DIR__ . '/../../lib/engine_lib.php';
 
 $user_id = GAME_USER_ID;
@@ -66,7 +66,7 @@ $maxed = count(array_filter($owned, fn ($o) => (int)$o['limit_break'] >= MAX_LIM
         </div>
     </div>
 
-    <div class="dex-grid" id="dex-grid">
+    <div class="dex-grid" id="dex-grid" data-key="dexView" data-unit="人">
         <?php foreach ($all as $i => $c): ?>
             <?php
             $o = $owned[$c['id']] ?? null;
@@ -116,6 +116,6 @@ $maxed = count(array_filter($owned, fn ($o) => (int)$o['limit_break'] >= MAX_LIM
 
     <p class="links"><a href="/game/">ゲームのホームに戻る</a> <a href="/team/team_list.php">チーム編成</a></p>
     <script src="/js/stand_cutout.js" defer></script>
-    <script src="/js/card_list.js" defer></script>
+    <script src="/js/dex.js" defer></script>
 </body>
 </html>
