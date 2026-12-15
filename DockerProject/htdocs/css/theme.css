@@ -684,22 +684,177 @@ html { scroll-padding-top: 130px; }
 /* =====================================================================
    ショップ
    ===================================================================== */
-.shop-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 16px; padding: 14px 18px; border-radius: 14px; background: linear-gradient(120deg, #2a2f5e, var(--panel)); border: 1px solid var(--border); }
-.shop-wallet > span { display: flex; flex-direction: column; line-height: 1.2; }
-.shop-wallet strong { font-family: var(--display); font-weight: 400; font-size: 1.8rem; }
-.shop-wallet p { flex-basis: 100%; margin: 0; font-size: 0.85rem; }
-.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.shop-item { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); }
-.shop-item-head { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 12px; border-radius: 10px; background: radial-gradient(circle at 30% 50%, #353d70, #1a1e38 80%); }
-.shop-qty { font-family: var(--display); font-size: 1.1rem; }
-.shop-name { margin-top: 4px; line-height: 1.35; }
-.shop-desc { font-size: 0.8rem; line-height: 1.45; flex: 1; }
-.shop-owned { font-size: 0.8rem; color: var(--muted); }
-.shop-buy { display: flex; gap: 8px; margin-top: 6px; }
-.shop-count input { width: 4.2em; min-height: 40px; }
-.shop-buy button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 12px; font-variant-numeric: tabular-nums; }
-.shop-buy button .item-icon { --size: 18px; }
-.shop-item.short .shop-buy button { color: #8d93b5; }
+/* メダル: 大きな数字と、手に入れ方 */
+.shop-hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    gap: 14px 22px;
+    margin-bottom: 16px;
+    padding: 18px 22px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, #ff4f7b 40%, var(--border));
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 8% 50%, rgba(255, 79, 123, 0.3), transparent 40%),
+        radial-gradient(circle at 18% 30%, rgba(74, 99, 255, 0.22), transparent 40%),
+        repeating-linear-gradient(-60deg, transparent 0 26px, rgba(255, 255, 255, 0.025) 26px 28px),
+        var(--panel);
+}
+.shop-hero-medal { position: relative; display: grid; place-items: center; width: 96px; height: 96px; }
+.shop-hero-medal::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px dashed rgba(255, 255, 255, 0.18);
+    animation: shop-ring 18s linear infinite;
+}
+@keyframes shop-ring { to { transform: rotate(1turn); } }
+.shop-hero-medal .item-icon { --size: 70px; filter: drop-shadow(0 0 16px rgba(255, 79, 123, 0.6)); animation: wallet-bob 3.2s ease-in-out infinite; }
+.shop-hero-body h2 { margin: 0; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.08em; }
+.shop-hero-amount { margin: 0; font-family: var(--display); font-size: 2.6rem; line-height: 1.05; font-variant-numeric: tabular-nums; text-shadow: 0 0 20px rgba(255, 79, 123, 0.55); }
+.shop-hero-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.82rem; }
+.shop-hero-sub b { color: var(--gold); }
+.shop-hero-how { justify-self: end; max-width: 420px; padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
+.shop-hero-how h3 { margin: 0; font-size: 0.85rem; }
+.shop-hero-how p { margin: 2px 0 6px; font-size: 0.75rem; }
+.shop-hero-how ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; }
+.shop-hero-how li { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 0.74rem; }
+.shop-hero-how li span { color: var(--muted); }
+.shop-hero-how li b { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.shop-hero-how li .item-icon { --size: 14px; }
+.shop-hero-how .wallet-go { --tone: #ff4f7b; display: inline-block; }
+
+.shop-tabs { margin-bottom: 12px; }
+.shop-tabs[hidden] { display: none; }
+
+/* 商品のカード */
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.shop-card {
+    --tone: #6b7dff;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--tone) 32%, var(--border));
+    border-radius: 16px;
+    background: var(--panel);
+    color: var(--text);
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.shop-card[hidden] { display: none; }
+.shop-card { scroll-margin-top: 130px; }
+.shop-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--tone) 70%, var(--border)); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
+.shop-card.cat-currency { --tone: #8a63ff; }
+.shop-card.cat-engine_evolution { --tone: #4fe0c0; }
+.shop-card.attr-ether { --tone: #9a5cff; }
+.shop-card.attr-fire { --tone: #ff5a36; }
+.shop-card.attr-ice { --tone: #36b3ff; }
+.shop-card.attr-physical { --tone: #d8a65a; }
+.shop-card.attr-electric { --tone: #ffd21f; }
+.shop-card.tier-b { --tone: #5aa0ff; }
+.shop-card.tier-a { --tone: #b070ff; }
+.shop-card.tier-s { --tone: #ffc21f; }
+.shop-card-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 110px;
+    background:
+        radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--tone) 50%, transparent), transparent 62%),
+        repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--tone) 8%, transparent) 18px 20px),
+        #12152a;
+}
+.shop-card-art .item-icon { --size: 64px; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--tone) 75%, transparent)); transition: transform 0.2s; }
+.shop-card:hover .shop-card-art .item-icon { transform: scale(1.08) rotate(-4deg); }
+.shop-card-qty {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--bg);
+    font-family: var(--display);
+    font-size: 0.95rem;
+    font-weight: 400;
+}
+.shop-pick {
+    position: absolute;
+    top: 10px;
+    left: -30px;
+    width: 120px;
+    padding: 2px 0;
+    background: var(--hot);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: bold;
+    text-align: center;
+    transform: rotate(-38deg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.shop-card-body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 12px 14px 14px; }
+.shop-card-body h3 { margin: 0; font-size: 0.95rem; line-height: 1.35; }
+.shop-card-desc { flex: 1; margin: 0; color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
+.shop-card-owned { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 2px 0 0; font-size: 0.8rem; }
+.shop-card-owned span { color: var(--muted); }
+.shop-card-owned b { font-variant-numeric: tabular-nums; }
+.shop-after b { color: var(--ok, #4fe0a0); }
+.shop-need { margin-left: auto; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--hot) 18%, transparent); color: #ffb3c6 !important; font-size: 0.72rem; }
+.shop-buy { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.shop-stepper { display: flex; align-items: center; gap: 4px; }
+.shop-stepper label { flex: 1; }
+.shop-stepper input { width: 100%; min-height: 36px; text-align: center; font-variant-numeric: tabular-nums; }
+.shop-stepper .step { flex: none; min-width: 36px; min-height: 36px; padding: 0 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--text); box-shadow: none; font-weight: bold; }
+.shop-stepper .step:disabled { opacity: 0.35; }
+.shop-stepper .step-max { font-size: 0.75rem; }
+.shop-pay { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 6px 12px; font-variant-numeric: tabular-nums; }
+.shop-pay .item-icon { --size: 20px; }
+.shop-total { font-family: var(--display); font-size: 1.05rem; font-weight: 400; }
+.shop-pay-label { font-size: 0.8rem; }
+.shop-card.is-short .shop-pay { color: #8d93b5; }
+.shop-card.is-short .shop-card-art { filter: saturate(0.5) brightness(0.8); }
+/* 交換した直後: カードが跳ねて、交換した数が浮かぶ */
+.shop-card.just-bought { border-color: var(--gold); animation: shop-bought 0.7s cubic-bezier(.2, 1.6, .4, 1); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 40%, transparent), 0 0 24px color-mix(in srgb, var(--gold) 35%, transparent); }
+@keyframes shop-bought { 0% { transform: scale(0.94); } 60% { transform: scale(1.03); } 100% { transform: none; } }
+.shop-got {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    color: var(--gold);
+    font-family: var(--display);
+    font-size: 1.8rem;
+    text-shadow: 0 2px 0 #6a4a00, 0 0 16px rgba(255, 207, 64, 0.8);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: shop-got 1.6s ease-out forwards;
+}
+@keyframes shop-got {
+    0% { opacity: 0; transform: translate(-50%, -10%) scale(0.6); }
+    20% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+    70% { opacity: 1; transform: translate(-50%, -90%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -130%) scale(1); }
+}
+@media (max-width: 600px) {
+    .shop-hero { grid-template-columns: auto 1fr; padding: 14px 16px; }
+    .shop-hero-medal { width: 72px; height: 72px; }
+    .shop-hero-medal .item-icon { --size: 52px; }
+    .shop-hero-amount { font-size: 2rem; }
+    .shop-hero-how { grid-column: 1 / -1; justify-self: stretch; max-width: none; }
+    .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .shop-card { scroll-margin-top: 12px; }
+    .shop-card-art { height: 84px; }
+    .shop-card-art .item-icon { --size: 48px; }
+    .shop-card-body { padding: 10px; }
+    .shop-card-desc { display: none; }
+    .shop-pay-label { display: none; }
+    .shop-stepper .step-max { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .shop-hero-medal::before, .shop-hero-medal .item-icon, .shop-card.just-bought { animation: none; }
+}
 
 /* =====================================================================
    対戦

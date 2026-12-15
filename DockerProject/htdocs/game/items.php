@@ -17,23 +17,10 @@ $cards = fetch_user_cards($pdo, $user_id);
 $engines = fetch_user_engine_list($pdo, $user_id);
 
 // ---- 残りの進化に必要な素材（所持しているキャラ・音動機を全部最終進化させるまで） ----
-$need = [ITEM_GOLD => 0, ITEM_ENGINE_CORE => 0];
-foreach (CRYSTAL_ITEM_IDS as $crystal_id) {
-    $need[$crystal_id] = 0;
-}
+$need = evolution_material_needs($cards, $engines);
 $attr_members = array_fill_keys(array_keys(ATTRIBUTES), 0);
 foreach ($cards as $c) {
-    $attr_members[$c['attribute']] = ($attr_members[$c['attribute']] ?? 0) + 1;
-    for ($e = (int)$c['evolution'] + 1; $e <= MAX_EVOLUTION; $e++) {
-        $need[CRYSTAL_ITEM_IDS[$c['attribute']]] += EVOLUTION_COSTS[$e]['crystal'];
-        $need[ITEM_GOLD] += EVOLUTION_COSTS[$e]['gold'];
-    }
-}
-foreach ($engines as $w) {
-    for ($e = (int)$w['evolution'] + 1; $e <= MAX_EVOLUTION; $e++) {
-        $need[ITEM_ENGINE_CORE] += ENGINE_EVOLUTION_CORES[$e];
-        $need[ITEM_GOLD] += EVOLUTION_COSTS[$e]['gold'];
-    }
+    $attr_members[$c['attribute']]++;
 }
 
 // ---- レベル条件を満たして、次の進化を待っているキャラ・音動機 ----
