@@ -25,26 +25,35 @@ $teams = $stmt->fetchAll();
         $members = fetch_team_members($pdo, (int)$team['id']);
         $power = array_sum(array_column($members, 'power'));
         ?>
-        <section class="panel">
-            <h2><?= htmlspecialchars($team['name']) ?> <span class="muted">戦力 <?= number_format($power) ?></span></h2>
-            <div class="team-row">
+        <section class="panel team-panel">
+            <div class="team-panel-head">
+                <h2><?= htmlspecialchars($team['name']) ?></h2>
+                <span class="squad-power">戦力 <strong><?= number_format($power) ?></strong></span>
+            </div>
+            <div class="squad squad-view">
                 <?php for ($pos = 1; $pos <= TEAM_SIZE; $pos++): ?>
                     <?php if (isset($members[$pos])): ?>
-                        <?php $m = $members[$pos]; ?>
-                        <a class="mini-card rarity-<?= (int)$m['rarity'] ?>" href="/card/card_detail.php?id=<?= (int)$m['user_card_id'] ?>">
-                            <img src="<?= htmlspecialchars($m['icon_url']) ?>" alt="">
-                            <span class="mini-name"><?= htmlspecialchars($m['name']) ?></span>
-                            <span class="mini-sub"><?= attribute_badge($m['attribute']) ?> <?= htmlspecialchars(role_label($m['role'])) ?></span>
-                            <span class="mini-sub">Lv<?= (int)$m['level'] ?> / 戦力 <?= number_format($m['power']) ?></span>
-                            <?php if ($m['engine_name']): ?><span class="mini-sub">音動機: <?= htmlspecialchars($m['engine_name']) ?></span><?php endif; ?>
+                        <?php $m = $members[$pos]; $has_stand = !str_ends_with($m['stand_url'], CARD_NO_IMAGE); ?>
+                        <a class="slot" href="/card/card_detail.php?id=<?= (int)$m['user_card_id'] ?>">
+                            <span class="slot-no">枠<?= $pos ?></span>
+                            <span class="slot-art"><img src="<?= htmlspecialchars($has_stand ? $m['stand_url'] : $m['icon_url']) ?>" alt="" class="<?= $has_stand ? '' : 'is-icon' ?>" loading="lazy"></span>
+                            <span class="slot-info">
+                                <span class="slot-badges"><span class="rank-chip rarity-<?= (int)$m['rarity'] ?>"><?= htmlspecialchars(rarity_label((int)$m['rarity'])) ?></span><?= attribute_badge($m['attribute']) ?><span class="role-badge"><?= htmlspecialchars(role_label($m['role'])) ?></span></span>
+                                <strong class="slot-name"><?= htmlspecialchars($m['name']) ?></strong>
+                                <span class="slot-sub">Lv<?= (int)$m['level'] ?>・戦力 <?= number_format($m['power']) ?></span>
+                                <?php if ($m['engine_name']): ?><span class="slot-sub">音動機: <?= htmlspecialchars($m['engine_name']) ?></span><?php endif; ?>
+                            </span>
                         </a>
                     <?php else: ?>
-                        <div class="mini-card empty">（空き）</div>
+                        <a class="slot is-empty" href="team_edit.php?team_id=<?= (int)$team['id'] ?>">
+                            <span class="slot-no">枠<?= $pos ?></span>
+                            <span class="slot-art"><span class="slot-empty-text">空き</span></span>
+                        </a>
                     <?php endif; ?>
                 <?php endfor; ?>
             </div>
-            <p class="links">
-                <a href="team_edit.php?team_id=<?= (int)$team['id'] ?>">編成する</a>
+            <p class="team-panel-actions">
+                <a class="btn-link" href="team_edit.php?team_id=<?= (int)$team['id'] ?>">編成する</a>
                 <?php if ($members): ?>
                     <a href="/game/stages.php?team_id=<?= (int)$team['id'] ?>">このチームでステージへ</a>
                 <?php endif; ?>
