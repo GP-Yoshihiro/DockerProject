@@ -55,53 +55,96 @@ $lb = (int)$card['limit_break'];
 $at_cap = (int)$card['level'] >= $card['level_cap'];
 $engines = fetch_user_engine_list($pdo, $user_id);
 $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$card['engine_user_id']) : null;
+
+$evolution = (int)$card['evolution'];
+$has_stand = !str_ends_with($card['stand_url'], CARD_NO_IMAGE);
+$skill_kind = match (true) {
+    str_starts_with($card['skill']['effect'], 'damage') => ['attack', '攻撃'],
+    str_starts_with($card['skill']['effect'], 'heal') => ['heal', '回復'],
+    str_starts_with($card['skill']['effect'], 'debuff') => ['debuff', '弱体'],
+    default => ['buff', '強化'],
+};
+$stat_rows = [
+    ['hp', 'HP', $card['stats']['hp']],
+    ['atk', '攻撃', $card['stats']['atk']],
+    ['def', '防御', $card['stats']['def']],
+    ['spd', '素早さ', $card['stats']['spd']],
+];
+$first_exp_item = null;
+foreach ($exp_items as $item_id => $item) {
+    if (!empty($items[$item_id])) {
+        $first_exp_item = $item_id;
+        break;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head($card['name']); ?>
+    <?php render_game_head($card['name'], false); ?>
+    <link rel="stylesheet" href="/css/card.css">
+    <?php render_theme_head(); ?>
+    <noscript><style>.char-stand img.stand-cutout:not(.cut) { opacity: 1; animation: none; }</style></noscript>
 </head>
 <body>
     <?php render_game_header($pdo, $user_id); ?>
-    <h1><?= htmlspecialchars($card['name']) ?></h1>
     <?php render_flash(); ?>
 
-    <div class="detail">
-        <div class="detail-image rarity-<?= (int)$card['rarity'] ?><?= $lb >= MAX_LIMIT_BREAK ? ' maxed' : '' ?>">
-            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="<?= htmlspecialchars($card['name']) ?>" class="<?= str_ends_with($card['stand_url'], CARD_NO_IMAGE) ? 'fallback' : 'stand-fit' ?>">
+    <section class="char-hero attr-<?= htmlspecialchars($card['attribute']) ?> rarity-<?= (int)$card['rarity'] ?><?= $lb >= MAX_LIMIT_BREAK ? ' maxed' : '' ?>"
+             data-word="<?= htmlspecialchars(strtoupper($card['attribute'])) ?>">
+        <div class="char-stand" aria-hidden="true">
+            <span class="char-rings"><i></i><i></i><i></i></span>
+            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="" class="<?= $has_stand ? 'stand-cutout' : 'fallback' ?>">
+            <span class="char-floor"></span>
         </div>
-        <div class="detail-body">
-            <p>
+
+        <div class="char-profile">
+            <p class="char-tags">
                 <span class="rarity-badge rarity-<?= (int)$card['rarity'] ?>"><?= rarity_label((int)$card['rarity']) ?></span>
                 <?= attribute_badge($card['attribute']) ?>
                 <span class="role-badge"><?= htmlspecialchars(role_label($card['role'])) ?></span>
-                <span class="lb-marks"><?= limit_break_marks($lb) ?></span> <?= $lb ?>凸<?= $lb >= MAX_LIMIT_BREAK ? '（完凸）' : '' ?>
             </p>
-            <p class="level-line">
-                <strong>Lv<?= (int)$card['level'] ?></strong> / 上限 <?= (int)$card['level_cap'] ?>
-                （進化 <?= (int)$card['evolution'] ?>/<?= MAX_EVOLUTION ?>）
+            <h1 class="char-name"><?= htmlspecialchars($card['name']) ?></h1>
+            <p class="char-lb" aria-label="<?= $lb ?>凸<?= $lb >= MAX_LIMIT_BREAK ? '（完凸）' : '' ?>">
+                <span class="char-lb-pips" aria-hidden="true">
+                    <?php for ($i = 1; $i <= MAX_LIMIT_BREAK; $i++): ?><i class="<?= $i <= $lb ? 'on' : '' ?>"></i><?php endfor; ?>
+                </span>
+                <span><?= $lb ?>凸<?= $lb >= MAX_LIMIT_BREAK ? '（完凸）' : '' ?></span>
             </p>
-            <?php if (!$at_cap): ?>
-                <div class="exp-bar"><span style="width: <?= min(100, (int)$card['exp'] / $card['exp_next'] * 100) ?>%"></span></div>
-                <p class="muted">次のレベルまで: <?= (int)$card['exp_next'] - (int)$card['exp'] ?>（<?= (int)$card['exp'] ?> / <?= (int)$card['exp_next'] ?>）</p>
-            <?php else: ?>
-                <p class="muted">レベル上限です。<?= $evo ? '進化するとレベル上限が上がります。' : ($lb < 5 ? '3凸・5凸でレベル上限が上がります。' : '') ?></p>
-            <?php endif; ?>
 
-            <table class="stats">
-                <tr><th>HP</th><td><?= number_format($card['stats']['hp']) ?></td><th>攻撃</th><td><?= number_format($card['stats']['atk']) ?></td></tr>
-                <tr><th>防御</th><td><?= number_format($card['stats']['def']) ?></td><th>素早さ</th><td><?= number_format($card['stats']['spd']) ?></td></tr>
-                <tr><th>戦力</th><td colspan="3"><?= number_format($card['power']) ?></td></tr>
-            </table>
+            <div class="char-level">
+                <p class="char-lv"><span>Lv</span><strong><?= (int)$card['level'] ?></strong><span>/ <?= (int)$card['level_cap'] ?></span></p>
+                <p class="char-evo" aria-label="進化 <?= $evolution ?>/<?= MAX_EVOLUTION ?>">
+                    <span>進化</span>
+                    <?php for ($i = 1; $i <= MAX_EVOLUTION; $i++): ?><i class="<?= $i <= $evolution ? 'on' : '' ?>" aria-hidden="true">★</i><?php endfor; ?>
+                </p>
+                <?php if (!$at_cap): ?>
+                    <div class="exp-bar"><span style="width: <?= min(100, (int)$card['exp'] / $card['exp_next'] * 100) ?>%"></span></div>
+                    <p class="muted char-exp">次のレベルまで <?= (int)$card['exp_next'] - (int)$card['exp'] ?>（<?= (int)$card['exp'] ?> / <?= (int)$card['exp_next'] ?>）</p>
+                <?php else: ?>
+                    <p class="muted char-exp">レベル上限です。<?= $evo ? '進化するとレベル上限が上がります。' : ($lb < 5 ? '3凸・5凸でレベル上限が上がります。' : '') ?></p>
+                <?php endif; ?>
+            </div>
 
-            <h2>スキル: <?= htmlspecialchars($card['skill']['name']) ?></h2>
-            <p><?= htmlspecialchars(skill_description($card['skill'])) ?></p>
-            <?php if ($card['engine_bonus']['signature'] > 0): ?>
-                <p class="sig">専用音動機の効果で、スキルの効果量 +<?= $card['engine_bonus']['signature'] ?>%（上の数値に反映済み）</p>
-            <?php endif; ?>
+            <div class="char-power"><span>戦力</span><strong><?= number_format($card['power']) ?></strong></div>
+            <dl class="char-stats">
+                <?php foreach ($stat_rows as [$key, $label, $value]): ?>
+                    <div class="stat-<?= $key ?>"><dt><i aria-hidden="true"></i><?= $label ?></dt><dd><?= number_format($value) ?></dd></div>
+                <?php endforeach; ?>
+            </dl>
+
+            <div class="char-skill skill-<?= $skill_kind[0] ?>">
+                <p class="char-skill-head"><span class="char-skill-kind"><?= $skill_kind[1] ?></span><span class="muted">スキル</span></p>
+                <h2><?= htmlspecialchars($card['skill']['name']) ?></h2>
+                <p><?= htmlspecialchars(skill_description($card['skill'])) ?></p>
+                <?php if ($card['engine_bonus']['signature'] > 0): ?>
+                    <p class="sig">専用音動機の効果で、スキルの効果量 +<?= $card['engine_bonus']['signature'] ?>%（上の数値に反映済み）</p>
+                <?php endif; ?>
+            </div>
         </div>
-    </div>
+    </section>
 
+    <div class="char-columns">
     <section class="panel">
         <h2>音動機（装備）</h2>
         <?php if ($equipped): ?>
@@ -189,63 +232,86 @@ $equipped = $card['engine_user_id'] ? fetch_user_engine($pdo, $user_id, (int)$ca
         <?php endif; ?>
     </aside>
 
-    <section class="panel">
+    <section class="panel char-grow">
         <h2>レベルアップ（経験値アイテム）</h2>
         <?php if ($at_cap): ?>
             <p class="muted">レベル上限のため使えません。</p>
         <?php else: ?>
-            <form method="post" class="inline-form">
+            <form method="post" class="exp-form">
                 <input type="hidden" name="id" value="<?= (int)$id ?>">
                 <input type="hidden" name="action" value="exp">
-                <select name="item_id">
+                <div class="exp-items" role="radiogroup" aria-label="経験値アイテム">
                     <?php foreach ($exp_items as $item_id => $item): ?>
-                        <option value="<?= $item_id ?>" <?= empty($items[$item_id]) ? 'disabled' : '' ?>>
-                            <?= htmlspecialchars($item['name']) ?>（経験値 <?= (int)$item['exp_value'] ?> / 所持 <?= $items[$item_id] ?? 0 ?>）
-                        </option>
+                        <?php $have = $items[$item_id] ?? 0; ?>
+                        <label class="exp-item<?= $have ? '' : ' is-empty' ?>">
+                            <input type="radio" name="item_id" value="<?= $item_id ?>" required <?= $have ? '' : 'disabled' ?> <?= $item_id === $first_exp_item ? 'checked' : '' ?>>
+                            <?= item_icon($item_id, 'big') ?>
+                            <span class="exp-item-name"><?= htmlspecialchars($item['name']) ?></span>
+                            <span class="exp-item-sub">経験値 +<?= (int)$item['exp_value'] ?></span>
+                            <span class="exp-item-have">所持 <?= $have ?></span>
+                        </label>
                     <?php endforeach; ?>
-                </select>
-                <input type="number" name="quantity" value="1" min="1" max="99">
-                <button type="submit">使う</button>
+                </div>
+                <div class="exp-submit">
+                    <label>個数 <input type="number" name="quantity" value="1" min="1" max="99"></label>
+                    <button type="submit" <?= $first_exp_item === null ? 'disabled' : '' ?>>使う</button>
+                </div>
             </form>
         <?php endif; ?>
-    </section>
 
-    <section class="panel">
         <h2>進化</h2>
+        <ol class="evo-track" aria-label="進化の段階">
+            <?php foreach (LEVEL_CAPS as $stage => $cap): ?>
+                <li class="<?= $stage < $evolution ? 'done' : ($stage === $evolution ? 'now' : '') ?>">
+                    <span class="evo-node"><?= $stage === 0 ? '初期' : "進化{$stage}" ?></span>
+                    <span class="evo-cap">上限 Lv<?= $cap ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ol>
         <?php if ($evo === null): ?>
             <p>最終進化済みです。<?= $lb < 5 ? '3凸・5凸でレベル上限がさらに上がります（最大60）。' : '' ?></p>
         <?php else: ?>
             <?php $crystals = $items[$evo['crystal_item_id']] ?? 0; $gold = $items[ITEM_GOLD] ?? 0; ?>
-            <p>進化<?= $evo['next'] ?>: レベル上限 <?= (int)$card['level_cap'] ?> → <?= $evo['new_cap'] ?></p>
-            <ul class="requirements">
-                <li class="<?= $evo['ready'] ? 'ok' : 'ng' ?>">レベル <?= $evo['need_level'] ?>（今 Lv<?= (int)$card['level'] ?>）</li>
-                <li class="<?= $crystals >= $evo['crystal'] ? 'ok' : 'ng' ?>"><?= htmlspecialchars(item_name($pdo, $evo['crystal_item_id'])) ?> ×<?= $evo['crystal'] ?>（所持 <?= $crystals ?>）</li>
-                <li class="<?= $gold >= $evo['gold'] ? 'ok' : 'ng' ?>">ゴールド <?= number_format($evo['gold']) ?>（所持 <?= number_format($gold) ?>）</li>
+            <p>進化<?= $evo['next'] ?>: レベル上限 <?= (int)$card['level_cap'] ?> → <strong><?= $evo['new_cap'] ?></strong></p>
+            <ul class="evo-reqs">
+                <li class="<?= $evo['ready'] ? 'ok' : 'ng' ?>">
+                    <span class="evo-lv">Lv</span>
+                    <span>レベル <?= $evo['need_level'] ?><small>今 Lv<?= (int)$card['level'] ?></small></span>
+                </li>
+                <li class="<?= $crystals >= $evo['crystal'] ? 'ok' : 'ng' ?>">
+                    <?= item_icon($evo['crystal_item_id']) ?>
+                    <span><?= htmlspecialchars(item_name($pdo, $evo['crystal_item_id'])) ?> ×<?= $evo['crystal'] ?><small>所持 <?= $crystals ?></small></span>
+                </li>
+                <li class="<?= $gold >= $evo['gold'] ? 'ok' : 'ng' ?>">
+                    <?= item_icon(ITEM_GOLD) ?>
+                    <span>ゴールド <?= number_format($evo['gold']) ?><small>所持 <?= number_format($gold) ?></small></span>
+                </li>
             </ul>
             <form method="post">
                 <input type="hidden" name="id" value="<?= (int)$id ?>">
                 <input type="hidden" name="action" value="evolve">
-                <button type="submit" <?= $evo['ready'] && $crystals >= $evo['crystal'] && $gold >= $evo['gold'] ? '' : 'disabled' ?>>進化する</button>
+                <button type="submit" class="btn-evolve" <?= $evo['ready'] && $crystals >= $evo['crystal'] && $gold >= $evo['gold'] ? '' : 'disabled' ?>>進化する</button>
             </form>
         <?php endif; ?>
     </section>
+    </div>
 
     <section class="panel">
         <h2>凸の効果（<?= htmlspecialchars(role_label($card['role'])) ?>）</h2>
         <p class="muted">ガチャで同じカードが出ると自動で凸します。</p>
-        <table class="lb-table">
+        <ol class="lb-track">
             <?php foreach (limit_break_effects($card['role']) as $n => $text): ?>
-                <tr class="<?= $lb >= $n ? 'done' : '' ?>">
-                    <th><?= $n ?>凸</th>
-                    <td><?= htmlspecialchars($text) ?></td>
-                    <td><?= $lb >= $n ? '達成' : '' ?></td>
-                </tr>
+                <li class="<?= $lb >= $n ? 'done' : '' ?><?= $n === $lb + 1 ? ' next' : '' ?><?= $n === MAX_LIMIT_BREAK ? ' final' : '' ?>">
+                    <span class="lb-node"><?= $n ?>凸</span>
+                    <span class="lb-text"><?= htmlspecialchars($text) ?></span>
+                    <span class="lb-state"><?= $lb >= $n ? '達成' : ($n === $lb + 1 ? '次' : '') ?></span>
+                </li>
             <?php endforeach; ?>
-        </table>
+        </ol>
     </section>
 
     <p class="links"><a href="card_list.php">所持カード一覧に戻る</a> <a href="/team/team_list.php">チーム編成</a></p>
-    <script src="/js/stand_fit.js" defer></script>
+    <script src="/js/stand_cutout.js" defer></script>
     <script src="/js/engine_drawer.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>
