@@ -208,7 +208,7 @@ if ($mode === 'new') {
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head(BULK_MODES[$mode]); ?>
+    <?php render_game_head(BULK_MODES[$mode], false); ?>
 </head>
 <body class="wide">
     <?php render_game_header($pdo, $user_id); ?>

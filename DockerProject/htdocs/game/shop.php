@@ -30,26 +30,39 @@ $owned = fetch_user_items($pdo, $user_id);
     <?php render_game_header($pdo, $user_id); ?>
     <h1>ショップ</h1>
     <?php render_flash(); ?>
-    <p>ショップメダル: <strong><?= number_format($medals) ?></strong>
-        <span class="muted">（完凸したカードがガチャで出ると、UR 50 / SSR 20 / SR 8 / R 3 / N 1 枚もらえます）</span></p>
+    <div class="shop-wallet">
+        <?= item_icon(ITEM_MEDAL, 'big') ?>
+        <span>
+            <span class="muted">ショップメダル</span>
+            <strong><?= number_format($medals) ?></strong>
+        </span>
+        <p class="muted">完凸したキャラ・音動機がガチャで出ると、メダルに変わります。</p>
+    </div>
 
-    <table class="shop">
-        <tr><th>商品</th><th>所持数</th><th>価格（メダル）</th><th></th></tr>
+    <ul class="shop-grid">
         <?php foreach ($shop as $s): ?>
-            <tr>
-                <td><?= htmlspecialchars($s['name']) ?> ×<?= number_format($s['quantity']) ?><br><span class="muted"><?= htmlspecialchars($s['description']) ?></span></td>
-                <td class="num"><?= number_format($owned[$s['item_id']] ?? 0) ?></td>
-                <td class="num"><?= number_format($s['price']) ?></td>
-                <td>
-                    <form method="post" class="inline-form">
-                        <input type="hidden" name="shop_item_id" value="<?= (int)$s['id'] ?>">
-                        <input type="number" name="count" value="1" min="1" max="99">
-                        <button type="submit" <?= $medals < (int)$s['price'] ? 'disabled' : '' ?>>交換</button>
-                    </form>
-                </td>
-            </tr>
+            <?php $affordable = $medals >= (int)$s['price']; ?>
+            <li class="shop-item<?= $affordable ? '' : ' short' ?>">
+                <div class="shop-item-head">
+                    <?= item_icon((int)$s['item_id'], 'big') ?>
+                    <span class="shop-qty">×<?= number_format($s['quantity']) ?></span>
+                </div>
+                <strong class="shop-name"><?= htmlspecialchars($s['name']) ?></strong>
+                <span class="muted shop-desc"><?= htmlspecialchars($s['description']) ?></span>
+                <span class="shop-owned">所持 <?= number_format($owned[$s['item_id']] ?? 0) ?></span>
+                <form method="post" class="shop-buy">
+                    <input type="hidden" name="shop_item_id" value="<?= (int)$s['id'] ?>">
+                    <label class="shop-count">
+                        <span class="wallet-label">交換する数</span>
+                        <input type="number" name="count" id="count-<?= (int)$s['id'] ?>" value="1" min="1" max="99">
+                    </label>
+                    <button type="submit" <?= $affordable ? '' : 'disabled' ?>>
+                        <?= item_icon(ITEM_MEDAL) ?> <?= number_format($s['price']) ?>
+                    </button>
+                </form>
+            </li>
         <?php endforeach; ?>
-    </table>
+    </ul>
     <script src="/js/submit-once.js" defer></script>
 </body>
 </html>

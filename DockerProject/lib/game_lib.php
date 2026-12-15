@@ -13,6 +13,9 @@ if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
 /** ログイン機能がないため、遊ぶユーザーは固定 */
 const GAME_USER_ID = 1;
 
+/** ゲームのタイトル（ヘッダーのロゴに表示） */
+const GAME_TITLE = 'HOLLOW RUNNERS';
+
 const ATTRIBUTES = [
     'ether'    => 'エーテル',
     'fire'     => '炎',
@@ -169,37 +172,51 @@ function grant_items(PDO $pdo, int $user_id, array $rewards): void
 
 /**
  * ゲーム画面の上に出すヘッダー（所持ガチャ石・ゴールド・メダルとナビゲーション）
+ * 今いる画面のリンクには aria-current="page" を付けて、ナビの中で目立たせる
  */
 function render_game_header(PDO $pdo, int $user_id): void
 {
     $items = fetch_user_items($pdo, $user_id);
     $wallet = [
-        ['ガチャ石', $items[ITEM_STONE] ?? 0, 'stone'],
-        ['ゴールド', $items[ITEM_GOLD] ?? 0, 'gold'],
-        ['メダル', $items[ITEM_MEDAL] ?? 0, 'medal'],
+        ['ガチャ石', $items[ITEM_STONE] ?? 0, ITEM_STONE],
+        ['ゴールド', $items[ITEM_GOLD] ?? 0, ITEM_GOLD],
+        ['メダル', $items[ITEM_MEDAL] ?? 0, ITEM_MEDAL],
     ];
+    // [URL, 表示名, 今いる画面かどうかを判定するパスの先頭（複数）]
     $links = [
-        '/game/' => 'ホーム',
-        '/game/stages.php' => 'ステージ',
-        '/game/pvp.php' => '対戦',
-        '/gacha/gacha_form.php' => 'ガチャ',
-        '/card/card_list.php' => 'キャラ',
-        '/card/engine_list.php' => '音動機',
-        '/team/team_list.php' => '編成',
-        '/game/items.php' => 'アイテム',
-        '/game/shop.php' => 'ショップ',
-        '/battle/ranking.php' => 'ランキング',
+        ['/game/', 'ホーム', ['/game/index.php']],
+        ['/game/stages.php', 'ステージ', ['/game/stages.php']],
+        ['/game/pvp.php', '対戦', ['/game/pvp.php']],
+        ['/gacha/gacha_form.php', 'ガチャ', ['/gacha/']],
+        ['/card/card_list.php', 'キャラ', ['/card/card_']],
+        ['/card/engine_list.php', '音動機', ['/card/engine_']],
+        ['/team/team_list.php', '編成', ['/team/']],
+        ['/game/items.php', 'アイテム', ['/game/items.php']],
+        ['/game/shop.php', 'ショップ', ['/game/shop.php']],
+        ['/battle/ranking.php', 'ランキング', ['/battle/ranking.php']],
     ];
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    if (str_ends_with($path, '/')) {
+        $path .= 'index.php';
+    }
     ?>
     <header class="game-header">
-        <nav class="game-nav">
-            <?php foreach ($links as $href => $label): ?>
-                <a href="<?= $href ?>"><?= $label ?></a>
+        <a class="game-logo" href="/game/" aria-label="ゲームのホーム">
+            <span class="game-logo-mark" aria-hidden="true"></span>
+            <span class="game-logo-text"><?= htmlspecialchars(GAME_TITLE) ?></span>
+        </a>
+        <nav class="game-nav" aria-label="ゲームのメニュー">
+            <?php foreach ($links as [$href, $label, $prefixes]): ?>
+                <?php $current = (bool)array_filter($prefixes, fn ($p) => str_starts_with($path, $p)); ?>
+                <a href="<?= $href ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= $label ?></a>
             <?php endforeach; ?>
         </nav>
         <div class="wallet">
-            <?php foreach ($wallet as [$label, $value, $class]): ?>
-                <span class="wallet-item wallet-<?= $class ?>"><?= $label ?> <strong><?= number_format($value) ?></strong></span>
+            <?php foreach ($wallet as [$label, $value, $item_id]): ?>
+                <span class="wallet-item" title="<?= $label ?>">
+                    <?= item_icon($item_id) ?><span class="wallet-label"><?= $label ?></span>
+                    <strong><?= number_format($value) ?></strong>
+                </span>
             <?php endforeach; ?>
         </div>
     </header>
@@ -207,9 +224,30 @@ function render_game_header(PDO $pdo, int $user_id): void
 }
 
 /**
- * ゲーム画面の <head> に入れる共通の CSS
+ * アイテムのアイコン（CSS で描く。画像ファイルは使わない）
+ * ID の範囲で種類を決める: 1 ガチャ石 / 2 ゴールド / 3 メダル / 11〜15 結晶 / 21〜 経験値ポーション / 31〜 チューニングパーツ / 35 チューニングコア
  */
-function render_game_head(string $title): void
+function item_icon(int $item_id, string $extra_class = ''): string
+{
+    $attr = array_search($item_id, CRYSTAL_ITEM_IDS, true);
+    $kind = match (true) {
+        $item_id === ITEM_STONE => 'stone',
+        $item_id === ITEM_GOLD  => 'gold',
+        $item_id === ITEM_MEDAL => 'medal',
+        $attr !== false         => 'crystal attr-' . $attr,
+        $item_id >= 21 && $item_id < 30 => 'potion potion-' . ($item_id - 20),
+        $item_id >= 31 && $item_id < 35 => 'part part-' . ($item_id - 30),
+        $item_id === 35         => 'core',
+        default                 => 'misc',
+    };
+    return sprintf('<span class="item-icon icon-%s%s" aria-hidden="true"></span>', $kind, $extra_class !== '' ? ' ' . htmlspecialchars($extra_class) : '');
+}
+
+/**
+ * ゲーム画面の <head> に入れる共通の CSS
+ * $themed = false のとき（登録画面・デバッグ）は、ゲーム用のテーマ（暗い背景・演出用のフォント）を使わず、作業しやすい明るい画面のままにする
+ */
+function render_game_head(string $title, bool $themed = true): void
 {
     ?>
     <meta charset="UTF-8">
@@ -217,6 +255,23 @@ function render_game_head(string $title): void
     <title><?= htmlspecialchars($title) ?></title>
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/game.css">
+    <?php if ($themed): ?>
+        <?php render_theme_head(); ?>
+    <?php endif; ?>
+    <?php
+}
+
+/**
+ * ゲーム用のテーマ（フォントと theme.css）。render_game_head を使わず、自分で <link> を書いているページでも使う
+ * フォント（Dela Gothic One）が読み込めない環境でも、代わりのフォントで表示される
+ */
+function render_theme_head(): void
+{
+    ?>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap">
+    <link rel="stylesheet" href="/css/theme.css">
     <?php
 }
 

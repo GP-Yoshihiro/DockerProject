@@ -23,6 +23,8 @@ function make_battle_unit(string $uid, string $side, array $params): array
         'side'        => $side,
         'name'        => $params['name'],
         'image'       => $params['image'],
+        // スキルのカットインに出す立ち絵（無いときは image を使う）
+        'cutin'       => $params['cutin'] ?? null,
         'attribute'   => $params['attribute'] ?? null,
         'role'        => $params['role'] ?? null,
         'level'       => $params['level'] ?? null,
@@ -152,6 +154,7 @@ function battle_unit_public(array $u): array
         'wave'       => $u['wave'] ?? null,
         'name'       => $u['name'],
         'image'      => $u['image'],
+        'cutin'      => $u['cutin'] ?? null,
         'attribute'  => $u['attribute'],
         'role'       => $u['role'],
         'level'      => $u['level'],

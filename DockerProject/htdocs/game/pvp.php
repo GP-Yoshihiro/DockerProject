@@ -31,25 +31,45 @@ $teams = fetch_teams_with_power($pdo, $user_id);
     <h1>対戦</h1>
     <?php render_flash(); ?>
     <p class="muted">
-        相手のチームは CPU が操作します。対戦では属性の補正はありません。30ターンで決着がつかなければ引き分け。<br>
-        報酬: 勝ち ガチャ石 <?= PVP_REWARDS['win']['items'][ITEM_STONE] ?>・ゴールド <?= PVP_REWARDS['win']['items'][ITEM_GOLD] ?>・経験値 <?= PVP_REWARDS['win']['exp'] ?>
-        ／ 引き分け ゴールド <?= PVP_REWARDS['draw']['items'][ITEM_GOLD] ?>・経験値 <?= PVP_REWARDS['draw']['exp'] ?>
-        ／ 負け 経験値 <?= PVP_REWARDS['lose']['exp'] ?>。
+        相手のチームは CPU が操作します。対戦では属性の補正はありません。30ターンで決着がつかなければ引き分け。
         結果は<a href="/battle/ranking.php">対戦ランキング</a>に反映されます（1分ごとに更新）。
     </p>
+    <ul class="pvp-rewards">
+        <li class="win"><b>勝ち</b><?= item_icon(ITEM_STONE) ?><?= PVP_REWARDS['win']['items'][ITEM_STONE] ?> <?= item_icon(ITEM_GOLD) ?><?= PVP_REWARDS['win']['items'][ITEM_GOLD] ?> <span>経験値 <?= PVP_REWARDS['win']['exp'] ?></span></li>
+        <li><b>引き分け</b><?= item_icon(ITEM_GOLD) ?><?= PVP_REWARDS['draw']['items'][ITEM_GOLD] ?> <span>経験値 <?= PVP_REWARDS['draw']['exp'] ?></span></li>
+        <li class="lose"><b>負け</b><span>経験値 <?= PVP_REWARDS['lose']['exp'] ?></span></li>
+    </ul>
 
+    <?php
+    // 戦力の比較に使う自分のチーム（最初にメンバーがいるチーム）
+    $my_power = 0;
+    foreach ($teams as $t) {
+        if ($t['cards']) {
+            $my_power = $t['power'];
+            break;
+        }
+    }
+    ?>
     <?php foreach ($opponents as $o): ?>
-        <section class="panel">
-            <div class="stage-head">
+        <?php
+        $total = max(1, $my_power + $o['power']);
+        $mine_pct = round($my_power / $total * 100);
+        ?>
+        <section class="panel rival">
+            <div class="rival-head">
+                <?php if ($o['rank_no'] !== null): ?>
+                    <span class="rank-badge rank-<?= (int)$o['rank_no'] ?>"><?= (int)$o['rank_no'] ?><small>位</small></span>
+                <?php endif; ?>
                 <h2><?= htmlspecialchars($o['name']) ?></h2>
                 <span class="muted">
-                    戦力 <?= number_format($o['power']) ?>
                     <?php if ($o['rank_no'] !== null): ?>
-                        ／ <?= (int)$o['rank_no'] ?>位（<?= (int)$o['wins'] ?>勝 <?= (int)$o['losses'] ?>敗 <?= (int)$o['draws'] ?>分・勝率 <?= htmlspecialchars($o['win_rate']) ?>%）
+                        <?= (int)$o['wins'] ?>勝 <?= (int)$o['losses'] ?>敗 <?= (int)$o['draws'] ?>分・勝率 <?= htmlspecialchars($o['win_rate']) ?>%
+                    <?php else: ?>
+                        ランキング集計前
                     <?php endif; ?>
                 </span>
             </div>
-            <div class="team-row">
+            <div class="team-row rival-team">
                 <?php foreach ($o['cards'] as $c): ?>
                     <div class="mini-card rarity-<?= (int)$c['rarity'] ?>">
                         <img src="<?= htmlspecialchars($c['icon_url']) ?>" alt="">
@@ -60,13 +80,21 @@ $teams = fetch_teams_with_power($pdo, $user_id);
                     </div>
                 <?php endforeach; ?>
             </div>
-            <form method="post" class="inline-form">
+            <div class="power-compare" aria-label="戦力の比較">
+                <span class="pc-label">あなた <b><?= number_format($my_power) ?></b></span>
+                <div class="pc-bar"><span style="width: <?= $mine_pct ?>%"></span></div>
+                <span class="pc-label rival-side"><b><?= number_format($o['power']) ?></b> 相手</span>
+            </div>
+            <form method="post" class="sortie">
                 <input type="hidden" name="opponent_id" value="<?= (int)$o['id'] ?>">
-                <select name="team_id">
-                    <?php foreach ($teams as $t): ?>
-                        <option value="<?= (int)$t['id'] ?>" <?= $t['cards'] ? '' : 'disabled' ?>><?= htmlspecialchars($t['name']) ?>（戦力 <?= number_format($t['power']) ?>）</option>
-                    <?php endforeach; ?>
-                </select>
+                <label>
+                    <span>出撃するチーム</span>
+                    <select name="team_id" id="pvp-team-<?= (int)$o['id'] ?>">
+                        <?php foreach ($teams as $t): ?>
+                            <option value="<?= (int)$t['id'] ?>" <?= $t['cards'] ? '' : 'disabled' ?>><?= htmlspecialchars($t['name']) ?>（戦力 <?= number_format($t['power']) ?>）</option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
                 <button type="submit" class="btn-battle">対戦する</button>
             </form>
         </section>

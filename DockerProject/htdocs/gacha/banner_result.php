@@ -27,8 +27,9 @@ $stones = get_item_quantity($pdo, $user_id, ITEM_STONE);
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head('ガチャ結果'); ?>
+    <?php render_game_head('ガチャ結果', false); ?>
     <link rel="stylesheet" href="/css/card.css">
+    <?php render_theme_head(); ?>
     <?php render_reveal_head(); ?>
 </head>
 <body>

@@ -161,7 +161,7 @@ function image_options(array $files, ?string $selected): void
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <?php render_game_head('登録画面'); ?>
+    <?php render_game_head('登録画面', false); ?>
 </head>
 <body>
     <?php render_game_header($pdo, $user_id); ?>

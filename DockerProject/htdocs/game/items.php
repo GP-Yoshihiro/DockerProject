@@ -18,18 +18,20 @@ $categories = ['currency' => '通貨', 'evolution' => 'キャラの進化素材'
     <h1>アイテム</h1>
     <?php foreach ($categories as $category => $label): ?>
         <h2><?= $label ?></h2>
-        <table>
-            <tr><th>アイテム</th><th>所持数</th><th>説明</th></tr>
+        <ul class="inventory">
             <?php foreach ($master as $id => $item): ?>
                 <?php if ($item['category'] !== $category) { continue; } ?>
-                <tr>
-                    <td><?= $item['attribute'] ? attribute_badge($item['attribute']) . ' ' : '' ?><?= htmlspecialchars($item['name']) ?></td>
-                    <td class="num"><?= number_format($items[$id] ?? 0) ?></td>
-                    <td><?= htmlspecialchars($item['description']) ?></td>
-                </tr>
+                <?php $have = $items[$id] ?? 0; ?>
+                <li class="inv-item<?= $have > 0 ? '' : ' empty' ?>">
+                    <span class="inv-icon"><?= item_icon((int)$id, 'big') ?><b class="inv-count"><?= number_format($have) ?></b></span>
+                    <span class="inv-body">
+                        <strong><?= htmlspecialchars($item['name']) ?></strong>
+                        <span class="muted"><?= htmlspecialchars($item['description']) ?></span>
+                    </span>
+                </li>
             <?php endforeach; ?>
-        </table>
+        </ul>
     <?php endforeach; ?>
-    <p class="muted">経験値アイテムは、カード詳細の画面で使えます（<a href="/card/card_list.php">所持カード</a>）。</p>
+    <p class="muted">経験値アイテムは、キャラ詳細の画面で使えます（<a href="/card/card_list.php">所持キャラ</a>）。チューニングパーツ・コアは<a href="/card/engine_list.php">音動機</a>の画面で使えます。</p>
 </body>
 </html>

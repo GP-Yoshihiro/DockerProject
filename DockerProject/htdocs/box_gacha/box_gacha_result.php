@@ -39,6 +39,7 @@ $total = array_sum(array_column($box, 'initial'));
     <link rel="stylesheet" href="/css/style.css">
     <link rel="stylesheet" href="/css/game.css">
     <link rel="stylesheet" href="/css/card.css">
+    <?php render_theme_head(); ?>
     <?php render_reveal_head(); ?>
 </head>
 <body>
