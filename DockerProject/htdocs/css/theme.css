@@ -495,25 +495,191 @@ html { scroll-padding-top: 130px; }
 /* =====================================================================
    アイテム（持ち物）
    ===================================================================== */
-.inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.inv-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
-.inv-item.empty { opacity: 0.55; }
-.inv-icon { position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: radial-gradient(circle at 50% 35%, #353d70, #1a1e38); }
-.inv-count {
+.item-icon.huge { --size: 56px; }
+
+.storage-head { position: relative; margin-bottom: 14px; }
+.storage-eyebrow { margin: 0; color: var(--accent); font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.3em; }
+.storage-head h1 { margin: 0; }
+
+/* 通貨: 大きな数字のカード3枚 */
+.wallet-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.wallet-card {
+    --tone: var(--accent);
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 16px 18px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--border));
+    border-radius: 16px;
+    background:
+        radial-gradient(circle at 12% 40%, color-mix(in srgb, var(--tone) 30%, transparent), transparent 55%),
+        repeating-linear-gradient(-60deg, transparent 0 26px, rgba(255, 255, 255, 0.025) 26px 28px),
+        var(--panel);
+}
+.wallet-stone { --tone: #8a63ff; }
+.wallet-gold { --tone: #ffc21f; }
+.wallet-medal { --tone: #ff4f7b; }
+.wallet-card > .item-icon { --size: 64px; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tone) 70%, transparent)); animation: wallet-bob 3.2s ease-in-out infinite; }
+.wallet-gold > .item-icon { animation-delay: -1s; }
+.wallet-medal > .item-icon { animation-delay: -2s; }
+@keyframes wallet-bob { 50% { transform: translateY(-4px) rotate(-4deg); } }
+.wallet-card h2 { margin: 0; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.08em; }
+.wallet-amount { margin: 0; font-family: var(--display); font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px color-mix(in srgb, var(--tone) 60%, transparent); }
+.wallet-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
+.wallet-sub b { color: var(--text); }
+.wallet-card .meter { margin-top: 6px; }
+.wallet-go {
+    grid-column: 1 / -1;
+    justify-self: end;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tone) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: bold;
+    text-decoration: none;
+}
+.wallet-go:hover { background: color-mix(in srgb, var(--tone) 40%, transparent); }
+
+/* 進化待ちのキャラ・音動機 */
+.ready-strip { margin-bottom: 18px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.ready-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.ready-head h2 { margin: 0; font-size: 1rem; }
+.ready-head p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.ready-head b { color: var(--text); }
+.ready-ok { margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold); font-weight: bold; }
+.ready-list { display: flex; gap: 10px; margin: 10px 0 0; padding: 2px 2px 6px; list-style: none; overflow-x: auto; }
+.ready-item { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 76px; color: var(--text); text-decoration: none; }
+.ready-item img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; background: #0d1020; border: 2px solid var(--border); }
+.ready-item.is-ok img { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 25%, transparent), 0 0 16px color-mix(in srgb, var(--gold) 50%, transparent); }
+.ready-name { max-width: 100%; overflow: hidden; font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
+.ready-tag { padding: 0 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); color: var(--muted); font-size: 0.66rem; }
+.ready-item.is-ok .ready-tag { background: var(--gold); color: #2a1d00; font-weight: bold; }
+
+/* 種類へ移動 */
+.storage-jump { position: sticky; top: 108px; z-index: 5; display: flex; gap: 6px; margin: 0 -4px 8px; padding: 6px 4px; overflow-x: auto; background: linear-gradient(var(--bg) 70%, transparent); }
+.storage-jump .chip { display: inline-flex; align-items: center; flex: none; text-decoration: none; }
+
+/* 種類ごとのまとまり */
+.storage-section { position: relative; margin: 10px 0 26px; scroll-margin-top: 170px; }
+.storage-section::before {
+    content: attr(data-word);
+    position: absolute;
+    top: -6px;
+    right: 0;
+    color: transparent;
+    font-family: var(--display);
+    font-size: 2.6rem;
+    line-height: 1;
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.07);
+    pointer-events: none;
+}
+.storage-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.storage-section-head h2 { margin: 0; padding-left: 12px; border-left: 4px solid var(--accent); font-size: 1.15rem; }
+.storage-total { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+.storage-total span { color: var(--muted); font-size: 0.8rem; }
+.storage-total b { color: var(--gold); font-family: var(--display); font-size: 1.4rem; font-weight: 400; }
+.storage-note { margin: 6px 0 10px; font-size: 0.8rem; }
+
+/* アイテムのタイル */
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.item-tile {
+    --tone: #6b7dff;
+    display: flex;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border));
+    border-radius: 14px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 12%, var(--panel)), var(--panel) 60%);
+    transition: transform 0.15s, border-color 0.15s;
+}
+.item-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tone) 70%, var(--border)); }
+.item-tile.attr-ether { --tone: #9a5cff; }
+.item-tile.attr-fire { --tone: #ff5a36; }
+.item-tile.attr-ice { --tone: #36b3ff; }
+.item-tile.attr-physical { --tone: #d8a65a; }
+.item-tile.attr-electric { --tone: #ffd21f; }
+.item-tile.tier-b { --tone: #5aa0ff; }
+.item-tile.tier-a { --tone: #b070ff; }
+.item-tile.tier-s { --tone: #ffc21f; }
+.item-tile.cat-engine_evolution { --tone: #4fe0c0; }
+/* game.css の .attr-* の背景・文字色を打ち消す */
+.item-tile[class*="attr-"] { color: var(--text); }
+.item-tile-icon {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    border-radius: 14px;
+    background:
+        radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--tone) 45%, transparent), transparent 70%),
+        #12152a;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+.item-tile-icon .item-icon { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--tone) 70%, transparent)); }
+.item-tile.tier-s .item-tile-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%) -120% 0 / 250% 100% no-repeat;
+    animation: item-shine 3.4s ease-in-out infinite;
+}
+@keyframes item-shine { 60%, 100% { background-position: 120% 0; } }
+.item-tile-count {
     position: absolute;
     right: -6px;
     bottom: -6px;
-    min-width: 1.8em;
-    padding: 0 6px;
+    min-width: 2.2em;
+    padding: 1px 7px;
     border-radius: 999px;
     background: var(--text);
     color: var(--bg);
-    font-size: 0.78rem;
+    font-size: 0.82rem;
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
-.inv-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.45; }
-.inv-body .muted { font-size: 0.8rem; }
+.item-tile-count small { font-size: 0.7em; }
+.item-tile-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.item-tile-body h3 { margin: 0; font-size: 0.95rem; }
+.item-tile-desc { margin: 0; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+.item-tile-exp { display: flex; align-items: baseline; gap: 4px; margin: 0; color: var(--muted); font-size: 0.8rem; }
+.item-tile-exp b { color: var(--tone); font-family: var(--display); font-size: 1.15rem; font-weight: 400; }
+.item-tile-exp span { margin-left: auto; padding: 0 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.3); color: var(--text); font-size: 0.75rem; }
+.item-need p { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 0; font-size: 0.76rem; }
+.item-need span { color: var(--muted); }
+.item-need b { font-variant-numeric: tabular-nums; }
+.item-need.is-done b { color: var(--gold); }
+.item-need .meter span { background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 60%, #fff 0%), var(--tone)); }
+.item-need.is-done .meter span { background: linear-gradient(90deg, #ffb300, var(--gold)); }
+.item-tile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: auto 0 0; padding-top: 4px; }
+.src-chip { padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 0.7rem; text-decoration: none; }
+.src-chip:hover { border-color: var(--accent); color: var(--text); }
+.item-use { margin-left: auto; color: var(--accent); font-size: 0.78rem; font-weight: bold; text-decoration: none; }
+.item-use:hover { color: var(--text); }
+.item-tile.is-empty .item-tile-icon { filter: grayscale(0.85) brightness(0.6); }
+.item-tile.is-empty .item-tile-count { background: #3a4060; color: var(--muted); }
+.item-tile.is-empty h3 { color: var(--muted); }
+@media (max-width: 600px) {
+    .wallet-hero { gap: 8px; }
+    .wallet-card { grid-template-columns: auto 1fr auto; gap: 4px 12px; padding: 12px 14px; }
+    .wallet-amount { font-size: 1.5rem; }
+    .wallet-card > .item-icon { --size: 44px; }
+    .wallet-go { grid-column: auto; align-self: center; padding: 5px 10px; }
+    .storage-section::before { font-size: 1.8rem; }
+    .item-grid { grid-template-columns: 1fr; }
+    .storage-jump { top: 0; }
+    .storage-section { scroll-margin-top: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wallet-card > .item-icon, .item-tile.tier-s .item-tile-icon::after { animation: none; }
+}
 
 /* =====================================================================
    ショップ
