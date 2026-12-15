@@ -35,10 +35,19 @@
         art.querySelector('img')?.remove();
         info.textContent = '';
         if (c) {
-            const img = el('img', c.stand ? '' : 'is-icon');
+            const img = el('img', c.stand ? 'stand-cutout' : 'is-icon');
+            if (c.stand) {
+                img.dataset.cutoutSize = '600';
+                if (c.frame) {
+                    img.dataset.frame = c.frame;
+                }
+            }
             img.src = c.stand || c.icon;
             img.alt = '';
             art.prepend(img);
+            if (c.stand && window.standCutout) {
+                window.standCutout(img); // 背景を切り抜き、表示範囲をそろえる（js/stand_cutout.js）
+            }
 
             const badges = el('span', 'slot-badges');
             badges.append(el('span', `rank-chip rarity-${c.rarity}`, c.rank));

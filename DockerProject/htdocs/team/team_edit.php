@@ -58,6 +58,7 @@ foreach ($cards as $c) {
         'power'   => (int)$c['power'],
         'icon'    => $c['icon_url'],
         'stand'   => str_ends_with($c['stand_url'], CARD_NO_IMAGE) ? null : $c['stand_url'],
+        'frame'   => stand_frame($c['stand_url']),
         'engine'  => $c['engine_name'] ?: null,
     ];
 }
@@ -168,6 +169,7 @@ $team_power = array_sum(array_map(fn ($id) => $id ? ($card_view[$id]['power'] ??
     <p class="muted">枠1から順に並びます。タンクは敵の攻撃を引きつけ、ヒーラーは味方を回復します。ステージの敵の弱点属性も考えて編成しましょう。</p>
 
     <script type="application/json" id="team-cards"><?= json_encode($card_view, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <script src="/js/stand_cutout.js" defer></script>
     <script src="/js/team_edit.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>

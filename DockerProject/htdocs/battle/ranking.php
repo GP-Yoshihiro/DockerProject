@@ -140,7 +140,7 @@ $render_wld = function (array $r) use ($pct): void {
                         <div class="podium-stand">
                             <?php if ($n === 1): ?><span class="podium-crown" aria-hidden="true"></span><?php endif; ?>
                             <?php if ($lead && $lead['stand_url']): ?>
-                                <img class="stand-cutout" data-cutout-size="420" src="<?= htmlspecialchars($lead['stand_url']) ?>" alt="<?= htmlspecialchars($lead['name']) ?>">
+                                <img class="stand-cutout" data-cutout-size="420"<?= stand_frame_attr($lead['stand_url']) ?> src="<?= htmlspecialchars($lead['stand_url']) ?>" alt="<?= htmlspecialchars($lead['name']) ?>">
                             <?php elseif ($lead): ?>
                                 <img class="is-icon" src="<?= htmlspecialchars($lead['icon_url']) ?>" alt="<?= htmlspecialchars($lead['name']) ?>">
                             <?php endif; ?>

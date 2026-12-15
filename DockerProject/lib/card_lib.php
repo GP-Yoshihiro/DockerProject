@@ -74,6 +74,38 @@ function card_icon_url(array $card): string
 }
 
 /**
+ * 立ち絵の表示範囲（画像の幅・高さに対する割合で [左, 上, 幅, 高さ]）
+ * 立ち絵は js/stand_cutout.js が背景を切り抜いたあと、この範囲だけを使って、キャラが枠の高さいっぱいに写るようにする。
+ * ここに無い画像も、横に広すぎる（羽・武器を大きく広げている）ときは、体のあたりを中心に縦長の範囲へ自動で切り詰める。
+ * 自動ではうまくいかない画像だけ、ここで範囲を決める（キーは cards.stand_image と同じパス）
+ */
+const STAND_FRAMES = [
+    // 羽を左右に大きく広げていて、そのままだと本人が小さくなる
+    'zzz/standing pose/Lemière.png' => [0.33, 0, 0.48, 1],
+];
+
+/**
+ * 立ち絵の <img> に付ける表示範囲の属性（STAND_FRAMES にある画像だけ。ほかは空文字）
+ */
+function stand_frame_attr(?string $url): string
+{
+    $frame = stand_frame($url);
+    return $frame === null ? '' : ' data-frame="' . $frame . '"';
+}
+
+/**
+ * 立ち絵の表示範囲を "左,上,幅,高さ" の文字列で（STAND_FRAMES に無ければ null）
+ */
+function stand_frame(?string $url): ?string
+{
+    if ($url === null || $url === '') {
+        return null;
+    }
+    $path = preg_replace('#^/images/#', '', rawurldecode((string)parse_url($url, PHP_URL_PATH)));
+    return isset(STAND_FRAMES[$path]) ? implode(',', STAND_FRAMES[$path]) : null;
+}
+
+/**
  * キャラの立ち絵（大きい画像）。無ければ旧カード画像 → アイコン → 代わりの画像
  */
 function card_stand_url(array $card): string

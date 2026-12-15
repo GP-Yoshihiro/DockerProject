@@ -1,9 +1,13 @@
-// キャラ詳細の立ち絵を、背景から切り抜いて大きく見せる
+// 立ち絵を、背景から切り抜いて大きく見せる（キャラ詳細・一覧・編成・ホーム・ガチャ・ランキング・対戦）
 //
 // 立ち絵の画像には、背景が白いもの（JPEG から変換した PNG など）と、透明なものがある。
 //   1. 画像の四隅が白なら、端から続いている白い部分を透明にする（塗りつぶしと同じ考え方）。
 //      キャラの中の白（目・服など）は、端から続いていないので残る
 //   2. 透明な余白を切り落として、キャラが写っている範囲だけの画像にする
+//   3. 表示範囲をそろえる: 羽や武器を横に大きく広げた画像は、そのままだと枠に合わせて縮んで本人が小さくなる。
+//      <img data-frame="左,上,幅,高さ">（画像に対する割合。lib/card_lib.php の STAND_FRAMES）があればその範囲だけを使う。
+//      無いときも、横に広すぎれば（幅 / 高さ が MAX_ASPECT より大きい）、体のあたり（下の方に写っている部分の中心）を
+//      中心にして縦長（TARGET_ASPECT）に切り詰める。切った端は、ぼかして自然に消えるようにする
 // できた画像に差し替えると、CSS が枠の下端に合わせて大きく表示する。
 // JavaScript が無い・失敗したときは元の画像のまま表示する
 //
@@ -16,6 +20,9 @@
     const FEATHER_LO = 160;   // 背景のすぐ内側で、この明るさから透かし始め、
     const FEATHER_HI = 238;   // この明るさで完全に透明にする（輪郭の白いにじみを消す）
     const PADDING = 0.02;     // 切り落とした後に残す余白（キャラの大きさに対する割合）
+    const MAX_ASPECT = 1.1;   // 幅 / 高さ がこれより大きい立ち絵は、横を切り詰める（しゃがみ・大きな武器で 0.95 くらいのものは切らない）
+    const TARGET_ASPECT = 0.74; // 切り詰めた後の 幅 / 高さ
+    const FADE = 0.1;         // 切った端をぼかす幅（画像の幅に対する割合）
 
     const isWhite = (d, i) => {
         const r = d[i], g = d[i + 1], b = d[i + 2];
@@ -71,11 +78,12 @@
         }
     }
 
-    // 透明ではない部分の範囲
-    function contentBox(d, w, h) {
+    // 透明ではない部分の範囲（area を渡すと、その中だけを調べる）
+    function contentBox(d, w, h, area) {
+        const a = area || { x: 0, y: 0, w, h };
         let x0 = w, y0 = h, x1 = -1, y1 = -1;
-        for (let y = 0; y < h; y++) {
-            for (let x = 0; x < w; x++) {
+        for (let y = a.y; y < a.y + a.h; y++) {
+            for (let x = a.x; x < a.x + a.w; x++) {
                 if (d[(y * w + x) * 4 + 3] > 24) {
                     if (x < x0) x0 = x;
                     if (x > x1) x1 = x;
@@ -85,6 +93,67 @@
             }
         }
         return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+
+    // 体のあたりの横の中心: 下の方（足・胴）に写っている部分の重心。羽や広げた腕は上の方にあることが多い
+    function bodyCenterX(d, w, box) {
+        let sum = 0, count = 0;
+        for (let y = box.y + Math.floor(box.h * 0.55); y < box.y + box.h; y++) {
+            for (let x = box.x; x < box.x + box.w; x++) {
+                if (d[(y * w + x) * 4 + 3] > 24) {
+                    sum += x;
+                    count++;
+                }
+            }
+        }
+        return count ? sum / count : box.x + box.w / 2;
+    }
+
+    // 表示範囲を決める。戻り値の cutLeft / cutRight は、キャラの一部を切ったか（その端をぼかす）
+    function frameBox(img, d, w, h) {
+        const full = contentBox(d, w, h);
+        if (!full) return null;
+        const f = (img.dataset.frame || '').split(',').map(Number);
+        let box;
+        if (f.length === 4 && f.every((v) => Number.isFinite(v))) {
+            const area = {
+                x: Math.max(0, Math.round(f[0] * w)), y: Math.max(0, Math.round(f[1] * h)),
+            };
+            area.w = Math.min(w - area.x, Math.round(f[2] * w));
+            area.h = Math.min(h - area.y, Math.round(f[3] * h));
+            box = contentBox(d, w, h, area) || full;
+        } else if (full.w / full.h > MAX_ASPECT) {
+            const tw = Math.round(full.h * TARGET_ASPECT);
+            const cx = bodyCenterX(d, w, full);
+            const x = Math.round(Math.min(Math.max(cx - tw / 2, full.x), full.x + full.w - tw));
+            box = contentBox(d, w, h, { x, y: full.y, w: tw, h: full.h }) || full;
+        } else {
+            box = full;
+        }
+        box.cutLeft = box.x > full.x + 1;
+        box.cutRight = box.x + box.w < full.x + full.w - 1;
+        return box;
+    }
+
+    // 切った端を透明へぼかす
+    function fadeEdges(ctx, cw, ch, left, right) {
+        const fw = Math.round(cw * FADE);
+        ctx.globalCompositeOperation = 'destination-out';
+        if (left) {
+            const g = ctx.createLinearGradient(0, 0, fw, 0);
+            g.addColorStop(0, 'rgba(0,0,0,1)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, fw, ch);
+        }
+        if (right) {
+            const g = ctx.createLinearGradient(cw - fw, 0, cw, 0);
+            g.addColorStop(0, 'rgba(0,0,0,0)');
+            g.addColorStop(1, 'rgba(0,0,0,1)');
+            ctx.fillStyle = g;
+            ctx.fillRect(cw - fw, 0, fw, ch);
+        }
+        ctx.globalCompositeOperation = 'source-over';
     }
 
     function cutout(img) {
@@ -99,15 +168,20 @@
         ctx.drawImage(img, 0, 0, w, h);
         const data = ctx.getImageData(0, 0, w, h); // 別のサイトの画像だとここで失敗する → 元の画像のまま
         removeWhiteBackground(data, w, h);
-        const box = contentBox(data.data, w, h);
+        const box = frameBox(img, data.data, w, h);
         if (!box) return Promise.resolve(null);
         ctx.putImageData(data, 0, 0);
 
         const pad = Math.round(Math.max(box.w, box.h) * PADDING);
         const out = document.createElement('canvas');
-        out.width = box.w + pad * 2;
-        out.height = box.h + pad; // 下（足元）には余白をつけない
-        out.getContext('2d').drawImage(canvas, box.x, box.y, box.w, box.h, pad, pad, box.w, box.h);
+        // 切った端は余白をつけない（ぼかしで消える）。下（足元）にも余白をつけない
+        const padL = box.cutLeft ? 0 : pad;
+        const padR = box.cutRight ? 0 : pad;
+        out.width = box.w + padL + padR;
+        out.height = box.h + pad;
+        const octx = out.getContext('2d');
+        octx.drawImage(canvas, box.x, box.y, box.w, box.h, padL, pad, box.w, box.h);
+        fadeEdges(octx, out.width, out.height, box.cutLeft, box.cutRight);
         return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
     }
 
@@ -116,6 +190,8 @@
     const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
     function apply(img) {
+        if (img.dataset.cutoutQueued) return; // 2回処理しない
+        img.dataset.cutoutQueued = '1';
         const done = () => img.classList.add('cut');
         const run = () => {
             queue = queue.then(nextFrame).then(() => {
@@ -142,4 +218,6 @@
 
     document.documentElement.classList.add('cutout-js');
     document.querySelectorAll('img.stand-cutout').forEach(apply);
+    // 後から作った <img>（チーム編成の枠など）用
+    window.standCutout = apply;
 })();

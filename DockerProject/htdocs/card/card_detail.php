@@ -94,7 +94,7 @@ foreach ($exp_items as $item_id => $item) {
              data-word="<?= htmlspecialchars(strtoupper($card['attribute'])) ?>">
         <div class="char-stand" aria-hidden="true">
             <span class="char-rings"><i></i><i></i><i></i></span>
-            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="" class="<?= $has_stand ? 'stand-cutout' : 'fallback' ?>">
+            <img src="<?= htmlspecialchars($card['stand_url']) ?>" alt="" class="<?= $has_stand ? 'stand-cutout' : 'fallback' ?>"<?= $has_stand ? stand_frame_attr($card['stand_url']) : '' ?>>
             <span class="char-floor"></span>
         </div>
 

@@ -36,7 +36,7 @@ $teams = $stmt->fetchAll();
                         <?php $m = $members[$pos]; $has_stand = !str_ends_with($m['stand_url'], CARD_NO_IMAGE); ?>
                         <a class="slot" href="/card/card_detail.php?id=<?= (int)$m['user_card_id'] ?>">
                             <span class="slot-no">枠<?= $pos ?></span>
-                            <span class="slot-art"><img src="<?= htmlspecialchars($has_stand ? $m['stand_url'] : $m['icon_url']) ?>" alt="" class="<?= $has_stand ? '' : 'is-icon' ?>" loading="lazy"></span>
+                            <span class="slot-art"><img src="<?= htmlspecialchars($has_stand ? $m['stand_url'] : $m['icon_url']) ?>" alt="" class="<?= $has_stand ? 'stand-cutout' : 'is-icon' ?>" data-cutout-size="600"<?= $has_stand ? stand_frame_attr($m['stand_url']) : '' ?> loading="lazy"></span>
                             <span class="slot-info">
                                 <span class="slot-badges"><span class="rank-chip rarity-<?= (int)$m['rarity'] ?>"><?= htmlspecialchars(rarity_label((int)$m['rarity'])) ?></span><?= attribute_badge($m['attribute']) ?><span class="role-badge"><?= htmlspecialchars(role_label($m['role'])) ?></span></span>
                                 <strong class="slot-name"><?= htmlspecialchars($m['name']) ?></strong>
@@ -62,5 +62,6 @@ $teams = $stmt->fetchAll();
     <?php endforeach; ?>
 
     <p><a href="/game/">ゲームのホームに戻る</a></p>
+    <script src="/js/stand_cutout.js" defer></script>
 </body>
 </html>

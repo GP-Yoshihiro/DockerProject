@@ -79,7 +79,7 @@ $cost10 = gacha_cost(GACHA_DRAW_COUNT);
                 <span class="kv-word"><?= $type === 'standard' ? 'STANDARD' : 'PICK UP' ?></span>
                 <span class="kv-stripes"></span>
                 <?php if ($v['visual_url']): ?>
-                    <img src="<?= htmlspecialchars($v['visual_url']) ?>" alt="">
+                    <img src="<?= htmlspecialchars($v['visual_url']) ?>" alt=""<?= $v['visual_is_stand'] ? ' class="stand-cutout" data-cutout-size="700"' . stand_frame_attr($v['visual_url']) : '' ?>>
                 <?php endif; ?>
             </div>
 
@@ -180,6 +180,7 @@ $cost10 = gacha_cost(GACHA_DRAW_COUNT);
         <a href="/card/card_list.php">所持キャラ</a>
         <a href="gacha_classic.php">資料03〜05 のガチャ</a>
     </p>
+    <script src="/js/stand_cutout.js" defer></script>
     <script src="/js/gacha_form.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>

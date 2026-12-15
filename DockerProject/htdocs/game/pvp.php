@@ -161,7 +161,7 @@ $team_icons = function (array $cards): string {
                     <?php foreach ($o['cards'] as $k => $c): ?>
                         <figure class="vs-rival tone-<?= htmlspecialchars($c['attribute']) ?>" style="--k: <?= $k ?>">
                             <?php if ($c['stand_url']): ?>
-                                <img class="stand-cutout" data-cutout-size="360" src="<?= htmlspecialchars($c['stand_url']) ?>" alt="<?= htmlspecialchars($c['name']) ?>" loading="lazy">
+                                <img class="stand-cutout" data-cutout-size="360"<?= stand_frame_attr($c['stand_url']) ?> src="<?= htmlspecialchars($c['stand_url']) ?>" alt="<?= htmlspecialchars($c['name']) ?>" loading="lazy">
                             <?php else: ?>
                                 <img class="is-icon" src="<?= htmlspecialchars($c['icon_url']) ?>" alt="<?= htmlspecialchars($c['name']) ?>" loading="lazy">
                             <?php endif; ?>

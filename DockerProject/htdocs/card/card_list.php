@@ -83,7 +83,7 @@ $maxed = count(array_filter($owned, fn ($o) => (int)$o['limit_break'] >= MAX_LIM
                 data-level="<?= $o ? (int)$o['level'] : 0 ?>" data-name="<?= htmlspecialchars($c['name']) ?>" data-order="<?= $i ?>">
                 <span class="dex-art">
                     <img src="<?= htmlspecialchars($has_stand ? $stand : card_icon_url($c)) ?>" alt="" loading="lazy"
-                         class="<?= $has_stand ? 'stand-cutout' : 'is-icon' ?>" data-cutout-size="520">
+                         class="<?= $has_stand ? 'stand-cutout' : 'is-icon' ?>" data-cutout-size="520"<?= $has_stand ? stand_frame_attr($stand) : '' ?>>
                 </span>
                 <span class="dex-top">
                     <span class="rarity-badge rarity-<?= $rarity ?>"><?= rarity_label($rarity) ?></span>

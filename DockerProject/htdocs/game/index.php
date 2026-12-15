@@ -92,7 +92,7 @@ if ($next_stage && $next_stage['waves']) {
             <?php if ($main_team): ?>
                 <div class="hero-squad">
                     <?php foreach ($main_team['cards'] as $i => $c): ?>
-                        <img class="hero-member m<?= $i ?>" src="<?= htmlspecialchars($c['stand_url']) ?>" alt="" loading="lazy">
+                        <img class="hero-member m<?= $i ?> stand-cutout" data-cutout-size="600"<?= stand_frame_attr($c['stand_url']) ?> src="<?= htmlspecialchars($c['stand_url']) ?>" alt="" loading="lazy">
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
@@ -184,6 +184,7 @@ if ($next_stage && $next_stage['waves']) {
         <a href="admin.php">登録画面（キャラ・音動機・ピックアップ・敵・ステージ）</a>
         <a href="/">メニューに戻る</a>
     </p>
+    <script src="/js/stand_cutout.js" defer></script>
     <script src="/js/submit-once.js" defer></script>
 </body>
 </html>
