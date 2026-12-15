@@ -48,7 +48,7 @@ $stones = get_item_quantity($pdo, $user_id, ITEM_STONE);
         <button type="submit" name="count" value="<?= GACHA_DRAW_COUNT ?>" class="btn-retry btn-retry-main" <?= $stones < gacha_cost(GACHA_DRAW_COUNT) ? 'disabled' : '' ?>>もう<?= GACHA_DRAW_COUNT ?>回（石 <?= number_format(gacha_cost(GACHA_DRAW_COUNT)) ?>）</button>
     </form>
     <p class="links">
-        <a href="gacha_form.php">ガチャ一覧</a>
+        <a href="gacha_form.php#banner-<?= (int)$banner['id'] ?>">ガチャ一覧</a>
         <a href="/card/card_list.php">所持キャラ</a>
         <a href="/card/engine_list.php">所持音動機</a>
     </p>

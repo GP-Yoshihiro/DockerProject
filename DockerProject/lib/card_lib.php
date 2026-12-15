@@ -140,10 +140,27 @@ function render_card_results(array $results): void
     }
     unset($item);
     ?>
+    <?php
+    // 今回の結果のまとめ（レア度ごとの枚数・NEW・凸・メダル）
+    $tier_of = fn (int $r) => $r >= 4 ? 's' : ($r >= 2 ? 'a' : 'b');
+    $tiers = ['s' => 0, 'a' => 0, 'b' => 0];
+    $grants = ['new' => 0, 'limit_break' => 0, 'medal' => 0];
+    $medals = 0;
+    foreach ($results as $item) {
+        $tiers[$tier_of((int)$item['rarity'])]++;
+        $g = $item['grant'] ?? null;
+        if ($g !== null && isset($grants[$g['type']])) {
+            $grants[$g['type']]++;
+            $medals += (int)($g['medals'] ?? 0);
+        }
+    }
+    $has_grants = array_sum($grants) > 0;
+    $max_tier = $tier_of($max);
+    ?>
     <div class="card-grid<?= count($results) === 1 ? ' single' : '' ?>" data-max-rarity="<?= $max ?>">
         <?php foreach ($results as $i => $item): ?>
             <?php $rarity = (int)$item['rarity']; ?>
-            <figure class="card rarity-<?= $rarity ?>" data-rarity="<?= $rarity ?>" data-card-id="<?= htmlspecialchars($item['card_id'] ?? '') ?>" style="--i: <?= $i ?>">
+            <figure class="card rarity-<?= $rarity ?> tier-<?= $tier_of($rarity) ?>" data-rarity="<?= $rarity ?>" data-card-id="<?= htmlspecialchars($item['card_id'] ?? '') ?>" style="--i: <?= $i ?>">
                 <div class="card-flip">
                     <div class="card-face card-front">
                         <img src="<?= htmlspecialchars($item['image_url'] ?? card_icon_url($item)) ?>" alt="<?= htmlspecialchars($item['name']) ?>">
@@ -174,16 +191,37 @@ function render_card_results(array $results): void
             </figure>
         <?php endforeach; ?>
     </div>
-    <p class="result-summary">
-        最高レア: <span class="rarity-badge rarity-<?= $max ?>"><?= rarity_label($max) ?></span>
-        <?= str_repeat('★', $max) ?>
-    </p>
+    <button type="button" class="reveal-skip">すべてめくる</button>
 
-    <div class="summon" data-rarity="<?= $max ?>">
-        <div class="summon-stage">
+    <section class="pull-summary tier-<?= $max_tier ?>" aria-label="今回の結果">
+        <p class="ps-best">
+            <span class="ps-label">最高レア</span>
+            <span class="rarity-badge rarity-<?= $max ?>"><?= rarity_label($max) ?></span>
+            <span class="ps-stars" aria-hidden="true"><?= str_repeat('★', $max) ?></span>
+        </p>
+        <ul class="ps-tiers">
+            <?php foreach (['s' => 'S級', 'a' => 'A級', 'b' => 'B級'] as $t => $label): ?>
+                <li class="ps-tier-<?= $t ?><?= $tiers[$t] === 0 ? ' is-zero' : '' ?>"><span><?= $label ?></span><strong><?= $tiers[$t] ?></strong></li>
+            <?php endforeach; ?>
+        </ul>
+        <?php if ($has_grants): ?>
+            <ul class="ps-grants">
+                <li class="grant-new"><span>NEW</span><strong><?= $grants['new'] ?></strong></li>
+                <li class="grant-limit_break"><span>凸</span><strong><?= $grants['limit_break'] ?></strong></li>
+                <li class="grant-medal"><span>メダル</span><strong>+<?= $medals ?></strong></li>
+            </ul>
+        <?php endif; ?>
+    </section>
+
+    <div class="summon" data-rarity="<?= $max ?>" data-tier="<?= $max_tier ?>">
+        <div class="summon-stage" role="button" tabindex="0">
+            <div class="summon-hud" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="summon-rays" aria-hidden="true"></div>
+            <div class="summon-motes" aria-hidden="true"></div>
             <div class="summon-orb"></div>
             <p class="summon-text">タップして開封</p>
         </div>
+        <p class="summon-count" aria-hidden="true">SIGNAL ×<?= count($results) ?></p>
         <button type="button" class="summon-skip">スキップ</button>
     </div>
     <?php if ($cutin !== null): ?>

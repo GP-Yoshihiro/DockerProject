@@ -138,17 +138,8 @@ button:disabled { background: #3a4066; color: #8d93b5; box-shadow: none; }
 .sig, .mini-sub.sig { color: #ffb64d; }
 
 /* ---- ガチャ ---- */
-.banner { position: relative; border-width: 1px; }
-.banner-char { background: linear-gradient(115deg, var(--panel) 52%, #3a2150); }
-.banner-engine { background: linear-gradient(115deg, var(--panel) 52%, #3d2e17); }
-.banner-pickup img { border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
-.banner-info h2 { font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
-.banner-rates { color: var(--muted); }
-.pity-bar { background: rgba(0, 0, 0, 0.35); }
-.guaranteed { color: #ff8fb0; }
 .gacha-panel { background: var(--panel); box-shadow: none; border: 1px solid var(--border); }
 .card-front img { background: #2a2f55; }
-.result-summary { color: var(--gold); }
 .kind-badge { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
 
 /* ---- 音動機の選択ウィンドウ ---- */
@@ -726,3 +717,260 @@ html.js .slot-controls { justify-content: flex-end; }
     .slot.just-set .slot-art img { animation: none; }
 }
 .squad-view .slot.is-empty .slot-art { aspect-ratio: auto; height: 120px; }
+
+/* 画面には出さず、読み上げだけする文字 */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* =====================================================================
+   ガチャ一覧: タブ ＋ ピックアップのメインビジュアル
+   ===================================================================== */
+.gacha-tabs { display: flex; gap: 10px; margin: 0 0 14px; overflow-x: auto; padding: 10px 2px 4px; }
+.gacha-tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 210px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px 8px 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    text-decoration: none;
+    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+.gacha-tab:hover { transform: translateY(-2px); border-color: var(--accent); }
+.gacha-tab img { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--panel-2); }
+.gacha-tab-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.gacha-tab-type { color: var(--muted); font-size: 0.75rem; }
+.gacha-tab-name { overflow: hidden; font-weight: bold; text-overflow: ellipsis; white-space: nowrap; }
+.gacha-tab-flag { position: absolute; top: -8px; right: 8px; padding: 0 8px; border-radius: 999px; background: var(--hot); color: #fff; font-size: 0.7rem; font-weight: bold; }
+.gacha-tab[aria-selected="true"] { border-color: var(--kv, var(--accent)); background: linear-gradient(120deg, color-mix(in srgb, var(--kv, var(--accent)) 30%, var(--panel)), var(--panel) 75%); box-shadow: 0 6px 20px color-mix(in srgb, var(--kv, var(--accent)) 25%, transparent); }
+.gacha-tab[aria-selected="true"]::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: -1px; height: 3px; border-radius: 3px; background: var(--kv, var(--accent)); }
+
+.gacha-tab-char, .gacha-kv-char { --kv: #ff4f7b; --kv-2: #a070ff; }
+.gacha-tab-engine, .gacha-kv-engine { --kv: #ffb340; --kv-2: #ff7a18; }
+.gacha-tab-standard, .gacha-kv-standard { --kv: #6b7dff; --kv-2: #36c5ff; }
+
+.gacha-kv {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    min-height: 500px;
+    margin-bottom: 20px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--kv) 45%, var(--border));
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 22% 45%, color-mix(in srgb, var(--kv) 32%, transparent), transparent 55%),
+        linear-gradient(120deg, #1b1f3d, #101225 70%);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.gacha-kv[hidden] { display: none; }
+
+/* 左: 大きな文字・斜めの線・立ち絵 */
+.kv-art { position: relative; min-height: 300px; overflow: hidden; }
+.kv-word {
+    position: absolute;
+    left: -4%;
+    top: 4%;
+    color: transparent;
+    font-family: var(--display);
+    font-size: clamp(3.4rem, 9vw, 7rem);
+    line-height: 0.95;
+    white-space: nowrap;
+    -webkit-text-stroke: 2px color-mix(in srgb, var(--kv) 55%, transparent);
+    transform: rotate(-8deg);
+    pointer-events: none;
+}
+.kv-stripes {
+    position: absolute;
+    inset: -30%;
+    background: repeating-linear-gradient(-62deg, transparent 0 26px, color-mix(in srgb, var(--kv-2) 18%, transparent) 26px 30px);
+    -webkit-mask: linear-gradient(90deg, #000 20%, transparent 80%);
+    mask: linear-gradient(90deg, #000 20%, transparent 80%);
+    animation: kv-stripes 18s linear infinite;
+}
+@keyframes kv-stripes { to { transform: translateX(120px); } }
+/* 立ち絵は斜めの枠に入れる（白い背景の画像でも浮かないように） */
+.kv-art img {
+    position: absolute;
+    left: 12%;
+    right: 4%;
+    top: 7%;
+    bottom: 7%;
+    width: 84%;
+    height: 86%;
+    object-fit: cover;
+    object-position: 50% 12%;
+    clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
+    background: linear-gradient(170deg, color-mix(in srgb, var(--kv) 40%, #23284a), #151830);
+    filter: drop-shadow(0 0 1px #fff);
+}
+.kv-art::after {
+    /* 枠の縁の光 */
+    content: "";
+    position: absolute;
+    left: 12%;
+    top: 7%;
+    width: 84%;
+    height: 86%;
+    clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%, 0 0, 1.5% 0, 1.5% 98%, 85% 98%, 98.5% 1.5%, 14.6% 1.5%);
+    background: linear-gradient(180deg, var(--kv), var(--kv-2));
+    opacity: 0.85;
+    pointer-events: none;
+}
+.kv-art:not(.is-stand) img { object-fit: contain; padding: 12%; }
+
+/* 右: 情報 */
+.kv-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 28px 22px;
+    background: linear-gradient(90deg, transparent, rgba(8, 10, 24, 0.6) 14%);
+}
+.kv-tag {
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px 14px;
+    background: linear-gradient(90deg, var(--kv), var(--kv-2));
+    color: #fff;
+    font-family: var(--display);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+.kv-body h2 { margin: 0; font-family: var(--display); font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 400; line-height: 1.2; }
+.kv-pickup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 1.15rem; }
+.kv-pickup-label { color: var(--kv); font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.1em; }
+.kv-kind { padding: 0 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); color: var(--muted); font-size: 0.75rem; }
+
+.kv-rates { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kv-rates li { display: flex; flex-direction: column; min-width: 64px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, 0.25); line-height: 1.3; }
+.kv-rates span { color: var(--muted); font-size: 0.72rem; }
+.kv-rates strong { font-family: var(--display); font-size: 1.15rem; font-weight: 400; }
+
+.kv-pity { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.28); }
+.kv-pity-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 0.85rem; color: var(--muted); }
+.kv-pity-left strong { color: var(--gold); font-family: var(--display); font-size: 1.35rem; font-weight: 400; }
+.kv-gauge {
+    position: relative;
+    height: 14px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+}
+/* 10連ごとの目盛り */
+.kv-gauge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--steps) - 2px), rgba(8, 10, 24, 0.9) calc(100% / var(--steps) - 2px) calc(100% / var(--steps)));
+}
+.kv-gauge span {
+    display: block;
+    width: calc(var(--fill) * 100%);
+    height: 100%;
+    background: linear-gradient(90deg, var(--kv-2), var(--kv) 60%, var(--gold));
+    background-size: 200% 100%;
+    animation: gauge-flow 3s linear infinite;
+}
+@keyframes gauge-flow { to { background-position: -200% 0; } }
+.kv-pity-a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 0.85rem; }
+.kv-pity-a strong { color: var(--text); }
+.kv-pips { display: flex; gap: 4px; }
+.kv-pips i { width: 14px; height: 14px; background: rgba(255, 255, 255, 0.1); clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%); }
+.kv-pips i.on { background: linear-gradient(180deg, #c39bff, #7b55ff); }
+.kv-pips i.last { background: color-mix(in srgb, var(--gold) 40%, transparent); }
+.kv-pips i.last.on { background: var(--gold); }
+.kv-guaranteed {
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px 12px;
+    border-radius: 999px;
+    background: var(--hot);
+    color: #fff;
+    font-weight: bold;
+    animation: beacon 1.6s ease-in-out infinite;
+}
+
+.kv-lineup-title { margin: 0 0 6px; color: var(--muted); font-size: 0.8rem; }
+.kv-lineup ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.kv-lineup img { display: block; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--panel-2); box-shadow: 0 0 0 1px rgba(255, 207, 64, 0.45); }
+
+.kv-pull { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px; margin-top: auto; }
+.pull-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 16px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    background: var(--panel-2);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.pull-n { font-family: var(--display); font-size: 1.35rem; font-weight: 400; line-height: 1.2; }
+.pull-cost { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; opacity: 0.9; }
+.pull-10 { border-color: transparent; background: linear-gradient(120deg, var(--kv-2), var(--kv)); }
+/* 10回のボタンには光が流れる */
+.pull-10::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+    background-size: 250% 100%;
+    animation: card-shine 3s ease-in-out infinite;
+    pointer-events: none;
+}
+.pull-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.1); }
+.pull-btn:disabled { filter: grayscale(0.8); opacity: 0.5; }
+.pull-btn:disabled::after { display: none; }
+@keyframes card-shine { from { background-position: 130% 0; } 60%, to { background-position: -120% 0; } }
+
+.kv-detail { color: var(--muted); font-size: 0.85rem; }
+.kv-detail summary { cursor: pointer; }
+.kv-detail ul { margin: 6px 0 0; padding-left: 1.2em; }
+
+/* タブで切り替えたときの登場 */
+.gacha-kv.kv-enter .kv-art img { animation: kv-art-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.gacha-kv.kv-enter .kv-word { animation: kv-word-in 0.7s ease-out both; }
+.gacha-kv.kv-enter .kv-body > * { animation: kv-body-in 0.45s ease-out both; }
+.gacha-kv.kv-enter .kv-body > :nth-child(2) { animation-delay: 0.05s; }
+.gacha-kv.kv-enter .kv-body > :nth-child(3) { animation-delay: 0.1s; }
+.gacha-kv.kv-enter .kv-body > :nth-child(4) { animation-delay: 0.15s; }
+.gacha-kv.kv-enter .kv-body > :nth-child(n+5) { animation-delay: 0.2s; }
+@keyframes kv-art-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes kv-word-in { from { opacity: 0; transform: rotate(-8deg) translateX(60px); } }
+@keyframes kv-body-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 760px) {
+    .gacha-tab { min-width: 160px; }
+    .gacha-tab img { width: 40px; height: 40px; }
+    .gacha-kv { grid-template-columns: 1fr; min-height: 0; }
+    .kv-art { height: 300px; }
+    .kv-art img, .kv-art::after { left: 18%; width: 64%; }
+    .kv-body { padding: 18px 16px; background: rgba(8, 10, 24, 0.55); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-stripes, .kv-gauge span, .pull-10::after, .kv-guaranteed { animation: none; }
+    .gacha-kv.kv-enter .kv-art img, .gacha-kv.kv-enter .kv-word, .gacha-kv.kv-enter .kv-body > * { animation: none; }
+}
+
+/* ガチャ結果: 引き直しボタンと、カードの見え方 */
+.retry { align-items: stretch; }
+.card-grid { justify-content: center; }
+.card-grid figcaption { color: var(--text); }
+.revealed:hover .card-flip { transform: translateY(-4px) rotate(-1.5deg); }

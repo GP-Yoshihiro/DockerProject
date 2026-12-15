@@ -219,11 +219,11 @@
     async function showCutin(actor, skill) {
         const side = actor.data.side;
         el.cutin.querySelector('img').src = actor.data.cutin || actor.data.image;
-        el.cutin.querySelector('.cutin-name').textContent = actor.data.name;
-        el.cutin.querySelector('.cutin-skill').textContent = skill;
-        el.cutin.className = `cutin-band show side-${side}${actor.data.cutin ? ' has-stand' : ''}`;
+        el.cutin.querySelector('.skill-cutin-name').textContent = actor.data.name;
+        el.cutin.querySelector('.skill-cutin-skill').textContent = skill;
+        el.cutin.className = `skill-cutin show side-${side}${actor.data.cutin ? ' has-stand' : ''}`;
         await sleep(820);
-        el.cutin.className = 'cutin-band';
+        el.cutin.className = 'skill-cutin';
     }
 
     async function playAction(ev) {
@@ -352,7 +352,7 @@
         const label = RESULT_LABEL[result];
         addLog(`${label}！`, `log-end result-${result}`);
         el.banner.className = 'battle-banner';
-        el.cutin.className = 'cutin-band';
+        el.cutin.className = 'skill-cutin';
         el.skip.disabled = true;
         document.querySelectorAll('.battle-controls .speed').forEach(b => (b.disabled = true));
         el.battle.classList.add('ended', `ended-${result}`);
@@ -403,7 +403,7 @@
     });
     el.skip.addEventListener('click', () => {
         skipping = true;
-        el.cutin.className = 'cutin-band';
+        el.cutin.className = 'skill-cutin';
         el.splash.className = 'battle-splash';
     });
 

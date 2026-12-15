@@ -54,9 +54,9 @@ if ($log['mode'] === 'stage' && $result === 'win') {
         <div class="battle-side allies" id="battle-allies"></div>
 
         <!-- スキルのカットイン（帯の上を立ち絵とスキル名が横切る） -->
-        <div class="cutin-band" id="battle-cutin" aria-hidden="true">
+        <div class="skill-cutin" id="battle-cutin" aria-hidden="true">
             <img alt="">
-            <div class="cutin-text"><span class="cutin-name"></span><strong class="cutin-skill"></strong></div>
+            <div class="skill-cutin-text"><span class="skill-cutin-name"></span><strong class="skill-cutin-skill"></strong></div>
         </div>
         <!-- 開始・ウェーブ・決着の大きな文字 -->
         <div class="battle-splash" id="battle-splash" aria-hidden="true"><span class="splash-sub"></span><strong class="splash-main"></strong></div>

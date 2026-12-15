@@ -172,6 +172,8 @@ function banner_card_item(array $c): array
         'image_url' => card_icon_url($c), 'icon_url' => card_icon_url($c),
         // S級キャラは、カードがめくれる前に立ち絵でカットイン演出
         'cutin_url' => (int)$c['rarity'] === CARD_RARITY_S && !str_ends_with($stand, CARD_NO_IMAGE) ? $stand : null,
+        // ガチャ一覧のメインビジュアル用（立ち絵が無ければ null）
+        'stand_url' => str_ends_with($stand, CARD_NO_IMAGE) ? null : $stand,
     ];
 }
 
@@ -179,7 +181,7 @@ function banner_engine_item(array $e): array
 {
     return [
         'kind' => 'engine', 'id' => (int)$e['id'], 'tier' => (int)$e['rarity'], 'name' => $e['name'],
-        'image_url' => engine_image_url($e['image']), 'icon_url' => engine_image_url($e['image']), 'cutin_url' => null,
+        'image_url' => engine_image_url($e['image']), 'icon_url' => engine_image_url($e['image']), 'cutin_url' => null, 'stand_url' => null,
     ];
 }
 

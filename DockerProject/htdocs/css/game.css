@@ -544,7 +544,7 @@ table.stats td { min-width: 6em; text-align: right; }
 .battle-banner.side-enemy { color: #ff9aa9; }
 
 /* カットイン */
-.cutin-band {
+.skill-cutin {
     position: absolute;
     left: -5%;
     right: -5%;
@@ -561,17 +561,17 @@ table.stats td { min-width: 6em; text-align: right; }
     pointer-events: none;
     visibility: hidden;
 }
-.cutin-band.side-enemy { flex-direction: row-reverse; background: linear-gradient(270deg, rgba(220, 40, 80, 0.95), rgba(255, 122, 24, 0.95)); }
-.cutin-band::before {
+.skill-cutin.side-enemy { flex-direction: row-reverse; background: linear-gradient(270deg, rgba(220, 40, 80, 0.95), rgba(255, 122, 24, 0.95)); }
+.skill-cutin::before {
     /* 走る光の線 */
     content: "";
     position: absolute;
     inset: 0;
     background: repeating-linear-gradient(90deg, transparent 0 60px, rgba(255, 255, 255, 0.18) 60px 64px);
-    animation: lines 0.8s linear infinite;
+    animation: skill-cutin-lines 0.8s linear infinite;
 }
-@keyframes lines { from { background-position: 0 0; } to { background-position: 256px 0; } }
-.cutin-band img {
+@keyframes skill-cutin-lines { from { background-position: 0 0; } to { background-position: 256px 0; } }
+.skill-cutin img {
     position: relative;
     flex: none;
     width: min(38%, 320px);
@@ -580,24 +580,24 @@ table.stats td { min-width: 6em; text-align: right; }
     object-position: 50% 12%;
     clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%);
 }
-.cutin-band:not(.has-stand) img { width: 132px; height: 100%; object-position: center; }
-.cutin-text { position: relative; flex: 1; display: flex; flex-direction: column; padding: 0 24px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
-.side-enemy .cutin-text { align-items: flex-end; }
-.cutin-name { font-weight: bold; font-size: 0.95rem; opacity: 0.9; }
-.cutin-skill { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: clamp(1.4rem, 4.5vw, 2.4rem); line-height: 1.1; }
-.cutin-band.show { visibility: visible; animation: cutin-band calc(0.82s / var(--speed)) ease-out both; }
-.cutin-band.show img { animation: cutin-slide-l calc(0.82s / var(--speed)) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-.cutin-band.show.side-enemy img { animation-name: cutin-slide-r; }
-.cutin-band.show .cutin-text { animation: cutin-text calc(0.82s / var(--speed)) ease-out both; }
-@keyframes cutin-band {
+.skill-cutin:not(.has-stand) img { width: 132px; height: 100%; object-position: center; }
+.skill-cutin-text { position: relative; flex: 1; display: flex; flex-direction: column; padding: 0 24px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); }
+.side-enemy .skill-cutin-text { align-items: flex-end; }
+.skill-cutin-name { font-weight: bold; font-size: 0.95rem; opacity: 0.9; }
+.skill-cutin-skill { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: clamp(1.4rem, 4.5vw, 2.4rem); line-height: 1.1; }
+.skill-cutin.show { visibility: visible; animation: skill-cutin calc(0.82s / var(--speed)) ease-out both; }
+.skill-cutin.show img { animation: skill-cutin-slide-l calc(0.82s / var(--speed)) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.skill-cutin.show.side-enemy img { animation-name: skill-cutin-slide-r; }
+.skill-cutin.show .skill-cutin-text { animation: skill-cutin-text calc(0.82s / var(--speed)) ease-out both; }
+@keyframes skill-cutin {
     0% { transform: rotate(-4deg) scaleY(0); }
     14% { transform: rotate(-4deg) scaleY(1); }
     86% { transform: rotate(-4deg) scaleY(1); opacity: 1; }
     100% { transform: rotate(-4deg) scaleY(0.2); opacity: 0; }
 }
-@keyframes cutin-slide-l { 0% { translate: -60% 0; } 30% { translate: 0 0; } 100% { translate: 6% 0; } }
-@keyframes cutin-slide-r { 0% { translate: 60% 0; } 30% { translate: 0 0; } 100% { translate: -6% 0; } }
-@keyframes cutin-text { 0%, 12% { opacity: 0; translate: 0 10px; } 30% { opacity: 1; translate: 0 0; } 100% { opacity: 1; } }
+@keyframes skill-cutin-slide-l { 0% { translate: -60% 0; } 30% { translate: 0 0; } 100% { translate: 6% 0; } }
+@keyframes skill-cutin-slide-r { 0% { translate: 60% 0; } 30% { translate: 0 0; } 100% { translate: -6% 0; } }
+@keyframes skill-cutin-text { 0%, 12% { opacity: 0; translate: 0 10px; } 30% { opacity: 1; translate: 0 0; } 100% { opacity: 1; } }
 
 /* 大きな文字（開始・ウェーブ・決着） */
 .battle-splash {
@@ -708,12 +708,12 @@ html.js .result-panel.show { display: block; animation: fade-in 0.4s; }
     .popup { font-size: 1.3rem; }
     .popup.damage.skill { font-size: 1.6rem; }
     .popup.damage.eff-weak { font-size: 1.8rem; }
-    .cutin-band { height: 104px; margin-top: -52px; }
-    .cutin-text { padding: 0 12px; }
+    .skill-cutin { height: 104px; margin-top: -52px; }
+    .skill-cutin-text { padding: 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .unit, .hp-bar span, .hp-bar .hp-fill, .hp-bar .hp-trail { transition: none; }
-    .cutin-band::before { animation: none; }
+    .skill-cutin::before { animation: none; }
     .result-panel.show .result-stars span, .result-panel.show .loot-item, .result-panel.show .leveled .level-up { animation: none; }
 }
 
