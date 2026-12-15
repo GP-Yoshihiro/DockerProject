@@ -6,6 +6,9 @@
 //   2. 透明な余白を切り落として、キャラが写っている範囲だけの画像にする
 // できた画像に差し替えると、CSS が枠の下端に合わせて大きく表示する。
 // JavaScript が無い・失敗したときは元の画像のまま表示する
+//
+// 一覧のように画像が多いときは、<img data-cutout-size="480"> で処理する大きさを小さくする。
+// どの画像も、読み込めた順に1枚ずつ処理する（ページが固まらないように）
 (function () {
     'use strict';
     const MAX_SIZE = 1400;    // 処理する画像の最大の辺（大きすぎる画像は縮小して処理）
@@ -85,7 +88,8 @@
     }
 
     function cutout(img) {
-        const scale = Math.min(1, MAX_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+        const size = Number(img.dataset.cutoutSize) || MAX_SIZE;
+        const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
         const w = Math.max(1, Math.round(img.naturalWidth * scale));
         const h = Math.max(1, Math.round(img.naturalHeight * scale));
         const canvas = document.createElement('canvas');
@@ -107,20 +111,26 @@
         return new Promise((resolve) => out.toBlob(resolve, 'image/png'));
     }
 
+    // 1枚ずつ順に処理する
+    let queue = Promise.resolve();
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
     function apply(img) {
         const done = () => img.classList.add('cut');
         const run = () => {
-            let job;
-            try {
-                job = cutout(img);
-            } catch (e) {
-                return done();
-            }
-            job.then((blob) => {
-                if (!blob) return done();
-                img.addEventListener('load', done, { once: true });
-                img.src = URL.createObjectURL(blob);
-            }, done);
+            queue = queue.then(nextFrame).then(() => {
+                let job;
+                try {
+                    job = cutout(img);
+                } catch (e) {
+                    return done();
+                }
+                return job.then((blob) => {
+                    if (!blob) return done();
+                    img.addEventListener('load', done, { once: true });
+                    img.src = URL.createObjectURL(blob);
+                }, done);
+            });
         };
         if (img.complete && img.naturalWidth) {
             run();

@@ -1261,3 +1261,117 @@ html.js .slot-controls { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) {
     .engine-glow, .engine-stage img { animation: none; }
 }
+
+/* =====================================================================
+   所持キャラ一覧（図鑑）: 立ち絵の縦長カード
+   ===================================================================== */
+.dex-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-bottom: 14px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.dex-progress { flex: 1 1 240px; }
+.dex-progress p { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.dex-progress span { color: var(--muted); font-weight: bold; }
+.dex-progress strong { font-family: var(--display); font-size: 2rem; font-weight: 400; line-height: 1; }
+.dex-progress .meter { height: 8px; }
+.dex-counts { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dex-counts li { display: flex; align-items: baseline; gap: 6px; padding: 6px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
+.dex-counts span { color: var(--muted); font-size: 0.8rem; font-weight: bold; }
+.dex-counts strong { color: var(--gold); font-family: var(--display); font-size: 1.3rem; font-weight: 400; }
+.dex-counts small { color: var(--muted); }
+.dex-links { margin: 0; }
+
+.dex-tools { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.dex-tools[hidden] { display: none; }
+.dex-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-attr::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--dot); vertical-align: 1px; }
+.attr-dot-ether { --dot: #9a5cff; }
+.attr-dot-fire { --dot: #ff5a36; }
+.attr-dot-ice { --dot: #36b3ff; }
+.attr-dot-physical { --dot: #d8a65a; }
+.attr-dot-electric { --dot: #ffd21f; }
+.dex-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 0.9rem; }
+.dex-options select { margin-left: 6px; }
+.dex-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.dex-count { margin-left: auto; }
+
+.dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.dex-card {
+    --attr: #6b7dff;
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 4.3;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--attr) 45%, var(--border));
+    border-radius: 14px;
+    background:
+        radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--attr) 45%, transparent), transparent 62%),
+        repeating-linear-gradient(-60deg, transparent 0 18px, color-mix(in srgb, var(--attr) 9%, transparent) 18px 20px),
+        linear-gradient(170deg, #232850, #111329);
+    color: var(--text);
+    text-decoration: none;
+    transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+.dex-card[hidden] { display: none; }
+.dex-card.attr-ether { --attr: #9a5cff; }
+.dex-card.attr-fire { --attr: #ff5a36; }
+.dex-card.attr-ice { --attr: #36b3ff; }
+.dex-card.attr-physical { --attr: #d8a65a; }
+.dex-card.attr-electric { --attr: #ffd21f; }
+a.dex-card:hover { transform: translateY(-4px); border-color: var(--attr); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--attr); color: var(--text); }
+.dex-card.rarity-5:not(.not-owned) { box-shadow: 0 0 20px -6px rgba(255, 207, 64, 0.7); }
+.dex-card.maxed { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px -4px rgba(255, 207, 64, 0.8); }
+
+.dex-art { position: absolute; inset: 0; }
+.dex-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 6%;
+    transition: transform 0.3s;
+}
+.dex-art img.is-icon { object-position: center; }
+.dex-art img.stand-cutout:not(.cut) { opacity: 0; animation: stand-failsafe 0.3s 4s forwards; }
+.dex-art img.cut { animation: dex-in 0.4s ease-out both; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5)); }
+@keyframes dex-in { from { opacity: 0; } }
+a.dex-card:hover .dex-art img { transform: scale(1.05); }
+.not-owned .dex-art img { filter: grayscale(1) brightness(0.35); }
+.not-owned { border-style: dashed; }
+
+.dex-top { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 1; display: flex; justify-content: space-between; gap: 4px; }
+.dex-top .rarity-badge { padding: 0 8px; font-family: var(--display); font-size: 0.85rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+.dex-engine { position: absolute; top: 36px; right: 8px; z-index: 1; width: 34px; height: 34px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.7); border-radius: 50%; background: #111329; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.dex-engine img { width: 100%; height: 100%; object-fit: cover; }
+
+.dex-info {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 34px 10px 10px;
+    background: linear-gradient(180deg, transparent, rgba(8, 10, 24, 0.82) 38%, rgba(8, 10, 24, 0.95));
+}
+.dex-role { align-self: flex-start; padding: 0 8px; border-radius: 4px; background: color-mix(in srgb, var(--attr) 30%, rgba(0, 0, 0, 0.4)); font-size: 0.68rem; font-weight: bold; }
+.dex-name { overflow: hidden; font-weight: 900; font-size: 1.02rem; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+.dex-line { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
+.dex-lv strong { margin-left: 2px; color: var(--text); font-family: var(--display); font-size: 1.05rem; font-weight: 400; }
+.dex-power { color: var(--gold); font-family: var(--display); font-size: 0.95rem; }
+.dex-power small { margin-right: 4px; color: var(--muted); font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; font-size: 0.68rem; font-weight: bold; }
+.dex-lb { display: flex; gap: 3px; }
+.dex-lb i { width: 10px; height: 10px; background: rgba(255, 255, 255, 0.15); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.dex-lb i.on { background: var(--gold); }
+.dex-locked { color: var(--muted); font-size: 0.72rem; }
+
+@media (max-width: 560px) {
+    .dex-summary { gap: 10px 14px; padding: 12px 14px; }
+    .dex-counts li { padding: 4px 10px; }
+    .dex-links .btn-link { padding: 6px 14px; font-size: 0.85rem; }
+    /* 絞り込みは横にスクロールする1行に */
+    .dex-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .dex-chips .chip { flex: none; min-height: 32px; padding: 2px 12px; }
+    .dex-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dex-card, .dex-art img, .dex-art img.cut { transition: none; animation: none; }
+}
